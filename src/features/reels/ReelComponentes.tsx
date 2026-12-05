@@ -64,7 +64,7 @@ const ALTO_CUADRO = ANCHO_EMBEBIDO * 1.25
  * llenar la portada. No reproduce ni recibe clics: solo sirve para reconocer el
  * video; al tocar la tarjeta se abre el reproductor grande.
  */
-function VistaPreviaReel({ url, titulo }: { url: string; titulo: string }) {
+export function VistaPreviaReel({ url, titulo }: { url: string; titulo: string }) {
   const caja = useRef<HTMLDivElement>(null)
   const [medida, setMedida] = useState<{ ancho: number; alto: number } | null>(null)
 
@@ -182,16 +182,21 @@ export function PortadaReel({ reel, cliente, colorCliente, onReproducir, onEdita
 
 /** Visor grande con forma de teléfono, sobre un degradado verde de la marca. */
 export function ReproductorReel({ reel, onClose }: { reel: Reel | null; onClose: () => void }) {
+  return <ReproductorInstagram video={reel && { clave: reel.id, url: reel.urlInstagram, titulo: reel.descripcion || 'Reel' }} onClose={onClose} />
+}
+
+/** El mismo visor, para cualquier video de Instagram (por ejemplo, el ejemplo de una idea). */
+export function ReproductorInstagram({ video, onClose }: { video: { clave: string; url: string; titulo: string } | null; onClose: () => void }) {
   return (
-    <Modal open={reel !== null} onClose={onClose} titulo={reel?.descripcion || 'Reel'} size="lg" sinRelleno>
-      {reel && (
+    <Modal open={video !== null} onClose={onClose} titulo={video?.titulo || 'Reel'} size="lg" sinRelleno>
+      {video && (
         <>
           <div className="grid place-items-center bg-gradient-to-br from-brand-800 via-brand-600 to-brand-400 px-4 py-6">
             <div className="aspect-[9/16] h-[min(68dvh,780px)] max-w-full overflow-hidden rounded-[30px] bg-black shadow-pop ring-4 ring-white/15">
               <iframe
-                key={reel.id}
-                src={urlEmbebidaReel(reel.urlInstagram)}
-                title={reel.descripcion || 'Reel de Instagram'}
+                key={video.clave}
+                src={urlEmbebidaReel(video.url)}
+                title={video.titulo || 'Reel de Instagram'}
                 className="size-full border-0"
                 allow="autoplay; encrypted-media; clipboard-write; picture-in-picture"
                 allowFullScreen
@@ -199,7 +204,7 @@ export function ReproductorReel({ reel, onClose }: { reel: Reel | null; onClose:
             </div>
           </div>
           <div className="flex justify-end border-t border-line px-6 py-3">
-            <Button icono={<ExternalLink className="size-4" />} onClick={() => abrirEnPestana(reel.urlInstagram)}>
+            <Button icono={<ExternalLink className="size-4" />} onClick={() => abrirEnPestana(video.url)}>
               Abrir en Instagram
             </Button>
           </div>

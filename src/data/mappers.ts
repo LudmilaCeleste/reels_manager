@@ -205,8 +205,10 @@ export const aIdea = ({ id, data: d }: Doc): Idea => ({
   gancho: texto(d.gancho),
   pasos: lista(d.pasos).filter((p): p is string => typeof p === 'string'),
   audio: texto(d.audio),
+  ejemploUrl: texto(d.ejemploUrl),
+  ejemploNota: texto(d.ejemploNota),
   abonoId: textoONulo(d.abonoId),
-  origen: d.origen === 'ia' ? 'ia' : 'banco',
+  origen: d.origen === 'ia' || d.origen === 'propia' ? d.origen : 'banco',
   estado: elegir<EstadoIdea>(d.estado, ['nueva', 'guardada', 'en_plan', 'descartada'], 'nueva'),
   creadaEn: fecha(d.creadaEn) ?? new Date(0),
 })

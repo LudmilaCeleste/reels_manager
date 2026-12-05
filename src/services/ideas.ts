@@ -1,7 +1,9 @@
 import { backend } from '../data/backend'
 import { COLECCION, deIdea } from '../data/mappers'
 import { bancoDeIdeas, VERSION_BANCO_IDEAS } from '../domain/bancoIdeas'
-import type { EstadoIdea, Idea, VideoPlan } from '../domain/types'
+import { ErrorDeValidacion, type EstadoIdea, type Idea, type Rubro, type VideoPlan } from '../domain/types'
+import { nuevoId } from '../lib/ids'
+import { analizarUrlVideo } from '../lib/videos'
 import { guardarVideo } from './plan'
 
 /**
@@ -16,7 +18,7 @@ export async function sembrarBancoDeIdeas(ahora: Date = new Date()): Promise<num
 
   let agregadas = 0
   for (const { id, ...idea } of bancoDeIdeas) {
-    const datos: Omit<Idea, 'id'> = { ...idea, abonoId: null, origen: 'banco', estado: 'nueva', creadaEn: ahora }
+    const datos: Omit<Idea, 'id'> = { ...idea, ejemploUrl: '', ejemploNota: '', abonoId: null, origen: 'banco', estado: 'nueva', creadaEn: ahora }
     if (await b.createIfMissing(COLECCION.ideas, id, deIdea(datos))) agregadas++
   }
   await b.set(COLECCION.config, 'ideas', { bancoVersion: VERSION_BANCO_IDEAS })
@@ -25,6 +27,59 @@ export async function sembrarBancoDeIdeas(ahora: Date = new Date()): Promise<num
 
 export async function cambiarEstadoIdea(id: string, estado: EstadoIdea): Promise<void> {
   await backend().update(COLECCION.ideas, id, { estado })
+}
+
+/**
+ * Pone (o saca, con '') el video de ejemplo de una idea. Solo acepta links de
+ * videos de Instagram o TikTok; los guarda limpios. Devuelve si lo aceptó.
+ */
+export async function cambiarEjemploIdea(id: string, url: string, nota = ''): Promise<boolean> {
+  if (url.trim() === '') {
+    await backend().update(COLECCION.ideas, id, { ejemploUrl: '', ejemploNota: '' })
+    return true
+  }
+  const video = analizarUrlVideo(url)
+  if (!video) return false
+  await backend().update(COLECCION.ideas, id, { ejemploUrl: video.url, ejemploNota: nota.trim() })
+  return true
+}
+
+export interface DatosIdeaPropia {
+  titulo: string
+  /** Para qué cliente es (de ahí sale el rubro), o null si es para el rubro en general. */
+  abonoId: string | null
+  rubro: Rubro
+  ejemploUrl: string
+  ejemploNota: string
+}
+
+/**
+ * Guarda como idea un video que mandaron desde Instagram o TikTok (o que pegaron
+ * a mano). Queda guardada (con estrella), con el video como ejemplo.
+ */
+export async function agregarIdeaPropia(datos: DatosIdeaPropia, ahora: Date = new Date()): Promise<Idea> {
+  const video = analizarUrlVideo(datos.ejemploUrl)
+  if (!video) throw new ErrorDeValidacion('El link tiene que ser de un video de Instagram o de TikTok.')
+  const titulo = datos.titulo.trim()
+  if (!titulo) throw new ErrorDeValidacion('Poné un título corto para reconocer la idea.')
+  const idea: Omit<Idea, 'id'> = {
+    titulo,
+    rubro: datos.rubro,
+    tipo: 'tendencia',
+    formato: '',
+    gancho: '',
+    pasos: [],
+    audio: '',
+    ejemploUrl: video.url,
+    ejemploNota: datos.ejemploNota.trim(),
+    abonoId: datos.abonoId,
+    origen: 'propia',
+    estado: 'guardada',
+    creadaEn: ahora,
+  }
+  const id = nuevoId()
+  await backend().set(COLECCION.ideas, id, deIdea(idea))
+  return { id, ...idea }
 }
 
 /**
@@ -37,6 +92,7 @@ export async function pasarIdeaAlPlan(idea: Idea, abonoId: string | null, fechaP
     idea.gancho && `Gancho: ${idea.gancho}`,
     idea.pasos.length > 0 && `Cómo grabarla:\n${idea.pasos.map((p) => `• ${p}`).join('\n')}`,
     idea.audio && `Audio: ${idea.audio}`,
+    idea.ejemploUrl && `Video de ejemplo: ${idea.ejemploUrl}`,
   ]
     .filter(Boolean)
     .join('\n\n')

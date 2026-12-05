@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useAbonos, useConsultas, useEventos, useTareas } from '../data/useData'
+import { useAbonos, useConsultas, useEventos, useTareas, useVideos } from '../data/useData'
 import { cobrosComoEventos } from '../domain/abonos'
 import { avisosDelCalendario } from '../domain/eventos'
+import { videosComoEventos } from '../domain/plan'
 import { esUrgente } from '../domain/tareas'
 import type { EventoCalendario } from '../domain/types'
 import { colorDeEvento, type ColorEvento } from '../ui/estilosEvento'
@@ -41,16 +42,17 @@ export function useConsultasNuevas(): number {
 
 /**
  * Lo del calendario que pasa hoy o mañana (el aviso de un día antes y del mismo
- * día), incluidos los cobros de abonos que todavía no se marcaron como pagados.
+ * día), incluidos los cobros de abonos sin pagar y los videos del plan que se publican esos días.
  */
 export function useAvisosDelCalendario() {
   const { datos } = useEventos()
   const { datos: abonos } = useAbonos()
+  const { datos: videos } = useVideos()
   const hoy = useHoy()
   return useMemo(() => {
     const manana = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1)
-    return avisosDelCalendario([...(datos ?? []), ...cobrosComoEventos(abonos ?? [], hoy, manana)], hoy)
-  }, [datos, abonos, hoy])
+    return avisosDelCalendario([...(datos ?? []), ...cobrosComoEventos(abonos ?? [], hoy, manana), ...videosComoEventos(videos ?? [], hoy, manana)], hoy)
+  }, [datos, abonos, videos, hoy])
 }
 
 /** El color de cada evento (los de abono usan el color elegido para ese cliente). */

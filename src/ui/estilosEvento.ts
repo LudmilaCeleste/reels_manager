@@ -25,6 +25,7 @@ export const coloresTipo: Record<TipoEvento, ColorEvento> = {
   reunion: { base: 'var(--ink)', sobre: 'var(--surface)', solido: true },
   grabacion: { base: '#f97316', sobre: textoSobre('#f97316') },
   evento: { base: '#f59e0b', sobre: textoSobre('#f59e0b') },
+  video: { base: '#8b5cf6', sobre: textoSobre('#8b5cf6') },
 }
 
 export const pluralTipoEvento: Record<TipoEvento, string> = {
@@ -34,6 +35,7 @@ export const pluralTipoEvento: Record<TipoEvento, string> = {
   reunion: 'Reuniones',
   grabacion: 'Grabaciones',
   evento: 'Otros eventos',
+  video: 'Videos del plan',
 }
 
 /** Blanco o casi negro, el que más contraste dé sobre un color (#rrggbb). */

@@ -2,6 +2,9 @@ name: Ideas con IA
 
 # Los lunes y jueves temprano le pide a Claude ideas nuevas de videos para cada
 # cliente fijo activo que tenga rubro, y las deja en la seccion Ideas de la app.
+# Para cada idea busca ademas en TikTok e Instagram un video real que haya
+# funcionado haciendo algo parecido, y lo deja como "video de ejemplo".
+# Todo lo hace este trabajo: la app solo muestra lo que encontro.
 # Tambien se puede correr a mano desde la pestana Actions ("Run workflow").
 #
 # Necesita dos secretos en GitHub (Settings > Secrets and variables > Actions):
@@ -17,7 +20,7 @@ on:
 jobs:
   ideas:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     env:
       TIENE_CLAVES: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' && secrets.ANTHROPIC_API_KEY != '' }}
     steps:

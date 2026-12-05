@@ -1,15 +1,18 @@
 import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, isToday, startOfMonth, startOfWeek, subMonths } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { AnimatePresence, motion } from 'framer-motion'
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Undo2 } from 'lucide-react'
+import { ArrowRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Undo2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useAbonos, useColaboraciones, useEventos } from '../../data/useData'
+import { useNavigate } from 'react-router-dom'
+import { useAbonos, useColaboraciones, useEventos, useVideos } from '../../data/useData'
 import { cobrosComoEventos, esCobroDeAbono } from '../../domain/abonos'
-import { etiquetaTipoEvento, tipoDeEvento, tiposEvento } from '../../domain/eventos'
-import type { Abono, EventoCalendario, TipoEvento } from '../../domain/types'
+import { etiquetaTipoEvento, tipoDeEvento, tiposEvento, tiposEventoManuales } from '../../domain/eventos'
+import { esVideoDelPlan, etiquetaEtapa, prefijoIdVideoPlan, siguienteEtapa, videosComoEventos } from '../../domain/plan'
+import type { Abono, EventoCalendario, TipoEvento, VideoPlan } from '../../domain/types'
 import { cn } from '../../lib/cn'
 import { aInputFecha, capitalizar, desdeInputFecha, fechaLarga } from '../../lib/dates'
 import { marcarMesAbono } from '../../services/abonos'
+import { moverVideo } from '../../services/plan'
 import { eliminarEvento, guardarEvento } from '../../services/calendario'
 import { Button, IconButton } from '../../ui/Button'
 import { type ColorEvento, colorDeEvento, coloresTipo, estiloFicha, estiloPastilla, estiloPunto, pluralTipoEvento } from '../../ui/estilosEvento'
@@ -36,6 +39,7 @@ const diasSemana = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 export function CalendarioPage() {
   const { datos } = useEventos()
   const { datos: abonos } = useAbonos()
+  const { datos: videos } = useVideos()
   const [mes, setMes] = useState(() => startOfMonth(new Date()))
   const [direccion, setDireccion] = useState(1)
   const [seleccionado, setSeleccionado] = useState(() => new Date())
@@ -46,8 +50,15 @@ export function CalendarioPage() {
   const finGrilla = endOfWeek(endOfMonth(mes), { weekStartsOn: 1 })
   const dias = eachDayOfInterval({ start: inicioGrilla, end: finGrilla })
 
-  // Los cobros de los abonos aparecen solos, cada mes, con el color y el nombre de cada cliente.
-  const eventos = useMemo(() => [...(datos ?? []), ...cobrosComoEventos(abonos ?? [], inicioGrilla, finGrilla)], [datos, abonos, mes])
+  // Aparecen solos: los cobros de los abonos (cada mes, con el color de cada cliente) y los videos del plan con fecha de publicación.
+  const eventos = useMemo(
+    () => [
+      ...(datos ?? []),
+      ...cobrosComoEventos(abonos ?? [], inicioGrilla, finGrilla),
+      ...videosComoEventos(videos ?? [], inicioGrilla, finGrilla, (v) => abonos?.find((a) => a.id === v.abonoId)?.nombreCliente ?? v.cliente),
+    ],
+    [datos, abonos, videos, mes],
+  )
   const colorDe = (e: EventoCalendario) => colorDeEvento(e, abonos ?? [])
   const porDia = useMemo(() => {
     const mapa = new Map<string, EventoCalendario[]>()
@@ -79,7 +90,7 @@ export function CalendarioPage() {
       <PageHeader
         titulo="Calendario"
         icono={<CalendarDays />}
-        subtitulo="Tareas, colaboraciones, cobros de abonos y eventos del equipo"
+        subtitulo="Tareas, colaboraciones, cobros de abonos, videos del plan y eventos del equipo"
         acciones={<PrimaryAction etiqueta="Nuevo evento" onClick={() => dialogo.abrir({ fecha: seleccionado })} />}
       />
 
@@ -201,6 +212,7 @@ export function CalendarioPage() {
             eventos={eventosSeleccionado}
             colorDe={colorDe}
             abonos={abonos ?? []}
+            videos={videos ?? []}
             sinMarco
             onNuevo={() => {
               setDetalleAbierto(false)
@@ -224,17 +236,37 @@ interface PropsPanel {
   eventos: EventoCalendario[]
   colorDe: (e: EventoCalendario) => ColorEvento
   abonos: Abono[]
+  videos: VideoPlan[]
   onNuevo: () => void
   onEditar: (e: EventoCalendario) => void
   sinMarco?: boolean
 }
 
-function PanelDia({ fecha, eventos, colorDe, abonos, onNuevo, onEditar, sinMarco }: PropsPanel) {
+function PanelDia({ fecha, eventos, colorDe, abonos, videos, onNuevo, onEditar, sinMarco }: PropsPanel) {
   const confirmar = useConfirmar()
   const toast = useToast()
+  const navigate = useNavigate()
 
   /** Los cobros de abonos no se editan acá: se marca el mes como pagado (o no) desde el mismo evento. */
   function itemsDe(e: EventoCalendario) {
+    // Los videos del plan se manejan desde el Plan: acá se pueden pasar de etapa o ir a verlos.
+    if (esVideoDelPlan(e)) {
+      const video = videos.find((v) => `${prefijoIdVideoPlan}${v.id}` === e.id)
+      const siguiente = video ? siguienteEtapa(video.etapa) : null
+      return [
+        {
+          etiqueta: siguiente ? `Listo, pasar a ${etiquetaEtapa[siguiente]}` : '',
+          icono: <CheckCircle2 />,
+          oculto: !video || !siguiente,
+          onClick: () => {
+            if (!video || !siguiente) return
+            void moverVideo(video.id, siguiente)
+            toast.exito(`Pasó a ${etiquetaEtapa[siguiente]}`)
+          },
+        },
+        { etiqueta: 'Ver en el Plan de videos', icono: <ArrowRight />, onClick: () => navigate('/plan') },
+      ]
+    }
     if (!esCobroDeAbono(e)) {
       return [
         { etiqueta: 'Editar', icono: <Pencil />, onClick: () => onEditar(e) },
@@ -361,7 +393,7 @@ function Formulario({ dialogo }: { dialogo: Dialogo<{ evento?: EventoCalendario;
           Tipo
         </p>
         <div role="radiogroup" aria-labelledby="tipo-evento" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {tiposEvento.map((t) => {
+          {tiposEventoManuales.map((t) => {
             const activo = t === tipo
             return (
               <motion.button

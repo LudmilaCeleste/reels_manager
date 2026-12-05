@@ -23,6 +23,7 @@ const ConsultasPage = lazy(() => import('../features/consultas/ConsultasPage').t
 const CuentaPage = lazy(() => import('../features/cuenta/CuentaPage').then((m) => ({ default: m.CuentaPage })))
 const CuentasPage = lazy(() => import('../features/cuentas/CuentasPage').then((m) => ({ default: m.CuentasPage })))
 const GananciasPage = lazy(() => import('../features/ganancias/GananciasPage').then((m) => ({ default: m.GananciasPage })))
+const CompartirPage = lazy(() => import('../features/compartir/CompartirPage').then((m) => ({ default: m.CompartirPage })))
 const IdeasPage = lazy(() => import('../features/ideas/IdeasPage').then((m) => ({ default: m.IdeasPage })))
 const PlanPage = lazy(() => import('../features/plan/PlanPage').then((m) => ({ default: m.PlanPage })))
 const NotasPage = lazy(() => import('../features/notas/NotasPage').then((m) => ({ default: m.NotasPage })))
@@ -127,6 +128,7 @@ export function Shell() {
                 <Routes location={location}>
                   <Route path="/plan" element={<PlanPage />} />
                   <Route path="/ideas" element={<IdeasPage />} />
+                  <Route path="/compartir" element={<CompartirPage />} />
                   <Route path="/reels" element={<ReelsPage />} />
                   <Route path="/colaboraciones" element={<ColaboracionesPage />} />
                   <Route path="/ganancias" element={<GananciasPage />} />

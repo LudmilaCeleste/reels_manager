@@ -1,19 +1,22 @@
 import { motion } from 'framer-motion'
-import { ArrowRight, Lightbulb, Music, RotateCcw, Sparkles, Star, ThumbsDown } from 'lucide-react'
+import { ArrowRight, ExternalLink, Lightbulb, Link2, Music, Play, RotateCcw, Share2, Sparkles, Star, ThumbsDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAbonos, useIdeas } from '../../data/useData'
 import { etiquetaTipoIdea, ideasDeCliente, ideasDeClientes, ordenarIdeas, tiposIdea } from '../../domain/ideas'
 import { etiquetaRubro } from '../../domain/rubros'
-import type { Abono, Idea, TipoIdea } from '../../domain/types'
+import { ErrorDeValidacion, type Abono, type Idea, type TipoIdea } from '../../domain/types'
+import { abrirEnPestana } from '../../lib/clipboard'
 import { cn } from '../../lib/cn'
 import { aInputFecha, desdeInputFecha } from '../../lib/dates'
-import { cambiarEstadoIdea, pasarIdeaAlPlan, sembrarBancoDeIdeas } from '../../services/ideas'
+import { analizarUrlVideo } from '../../lib/videos'
+import { cambiarEjemploIdea, cambiarEstadoIdea, pasarIdeaAlPlan, sembrarBancoDeIdeas } from '../../services/ideas'
 import { Badge, type TonoBadge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { colorDeAbono } from '../../ui/estilosEvento'
 import { Campo, Input, Select } from '../../ui/Fields'
+import { ReproductorInstagram, useVistaPrevia, VistaPreviaReel } from '../reels/ReelComponentes'
 import { FormModal } from '../../ui/FormModal'
 import { EmptyState, ItemAnimado, ListaCargando, PageHeader } from '../../ui/Pieces'
 import { Tabs } from '../../ui/Tabs'
@@ -37,6 +40,9 @@ export function IdeasPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const dialogo = useDialogo<Idea>()
+  const dialogoEjemplo = useDialogo<Idea>()
+  const [viendo, setViendo] = useState<Idea | null>(null)
+  const [vistaPrevia] = useVistaPrevia()
   const [cliente, setCliente] = useState(MIS_CLIENTES)
   const [tipo, setTipo] = useState<TipoIdea | 'todas'>('todas')
   const [vista, setVista] = useState<Vista>('para-hacer')
@@ -76,14 +82,23 @@ export function IdeasPage() {
 
   return (
     <>
-      <PageHeader titulo="Ideas para videos" icono={<Lightbulb />} subtitulo="Graciosas y de marketing, pensadas para tus clientes" />
+      <PageHeader
+        titulo="Ideas para videos"
+        icono={<Lightbulb />}
+        subtitulo="Graciosas y de marketing, pensadas para tus clientes"
+        acciones={
+          <Button icono={<Share2 className="size-4" />} onClick={() => navigate('/compartir')}>
+            Agregar video de IG o TikTok
+          </Button>
+        }
+      />
 
       <Card className="relative mb-5 flex items-start gap-3 overflow-hidden p-4">
         <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-600 text-white">
           <Sparkles className="size-[18px]" />
         </div>
         <p className="text-sm leading-relaxed text-muted">
-          <span className="font-bold text-ink">La IA suma ideas nuevas para cada cliente los lunes y jueves</span>, según su rubro y lo que hace.{' '}
+          <span className="font-bold text-ink">La IA suma ideas nuevas para cada cliente los lunes y jueves</span>, según su rubro y lo que hace, con un video de TikTok o Instagram que ya funcionó haciendo algo parecido.{' '}
           {deIA > 0 ? `Ya hay ${deIA} ${deIA === 1 ? 'idea' : 'ideas'} de la IA.` : 'Todavía no llegó ninguna; mientras, tenés el banco de ideas de la app.'} Las que te gusten, guardalas o pasalas al Plan.
         </p>
       </Card>
@@ -172,12 +187,17 @@ export function IdeasPage() {
                 onDescartar={() => void descartar(i)}
                 onRecuperar={() => void cambiarEstadoIdea(i.id, 'nueva')}
                 onVerPlan={() => navigate('/plan')}
+                onVerEjemplo={() => setViendo(i)}
+                onCambiarEjemplo={() => dialogoEjemplo.abrir(i)}
+                vistaPrevia={vistaPrevia}
               />
             </ItemAnimado>
           ))}
         </div>
       )}
 
+      <ReproductorInstagram video={viendo && { clave: viendo.id, url: viendo.ejemploUrl, titulo: `Ejemplo: ${viendo.titulo}` }} onClose={() => setViendo(null)} />
+      <FormularioEjemplo dialogo={dialogoEjemplo} onListo={(hay) => toast.exito(hay ? 'Video de ejemplo guardado' : 'Video de ejemplo quitado')} />
       <AlPlan dialogo={dialogo} clientes={clientes} clienteElegido={elegido} onListo={() => toast.exito('Pasó al Plan de videos')} />
     </>
   )
@@ -209,9 +229,14 @@ interface PropsTarjeta {
   onDescartar: () => void
   onRecuperar: () => void
   onVerPlan: () => void
+  /** Abre el video de ejemplo de Instagram en el visor grande. */
+  onVerEjemplo: () => void
+  /** Pone, cambia o quita el video de ejemplo. */
+  onCambiarEjemplo: () => void
+  vistaPrevia: boolean
 }
 
-function TarjetaIdea({ idea, cliente, onGuardar, onPlan, onDescartar, onRecuperar, onVerPlan }: PropsTarjeta) {
+function TarjetaIdea({ idea, cliente, onGuardar, onPlan, onDescartar, onRecuperar, onVerPlan, onVerEjemplo, onCambiarEjemplo, vistaPrevia }: PropsTarjeta) {
   const guardada = idea.estado === 'guardada'
   return (
     <Card className={cn('p-5', idea.estado === 'descartada' && 'opacity-60')}>
@@ -221,6 +246,10 @@ function TarjetaIdea({ idea, cliente, onGuardar, onPlan, onDescartar, onRecupera
           {idea.origen === 'ia' ? (
             <Badge tono="violeta" icono={<Sparkles className="size-3.5" />}>
               IA{cliente ? ` · ${cliente.nombreCliente}` : ''}
+            </Badge>
+          ) : idea.origen === 'propia' ? (
+            <Badge tono="info" icono={<Share2 className="size-3.5" />}>
+              Tuya · {cliente ? cliente.nombreCliente : etiquetaRubro[idea.rubro]}
             </Badge>
           ) : (
             <Badge>{etiquetaRubro[idea.rubro]}</Badge>
@@ -243,6 +272,8 @@ function TarjetaIdea({ idea, cliente, onGuardar, onPlan, onDescartar, onRecupera
 
       <h3 className="mt-3 text-base font-extrabold leading-snug tracking-tight text-ink">{idea.titulo}</h3>
       {idea.formato && <p className="mt-0.5 text-xs font-semibold text-muted">{idea.formato}</p>}
+
+      {idea.ejemploUrl && <EjemploDeIdea idea={idea} vistaPrevia={vistaPrevia} onVer={onVerEjemplo} onCambiar={onCambiarEjemplo} />}
 
       {idea.gancho && (
         <div className="mt-3 rounded-xl bg-brand-500/8 px-3 py-2.5">
@@ -292,7 +323,93 @@ function TarjetaIdea({ idea, cliente, onGuardar, onPlan, onDescartar, onRecupera
           </>
         )}
       </div>
+      {!idea.ejemploUrl && idea.estado !== 'descartada' && (
+        <button type="button" onClick={onCambiarEjemplo} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-ink">
+          <Link2 className="size-3.5" />
+          Poner un video de ejemplo
+        </button>
+      )}
     </Card>
+  )
+}
+
+/**
+ * El video real que sirve de ejemplo: de Instagram, con el cuadro del video en
+ * chiquito (al tocarlo se ve en grande, dentro de la app); de TikTok, un acceso
+ * que lo abre en TikTok (su reproductor no funciona dentro de otras webs en España).
+ */
+function EjemploDeIdea({ idea, vistaPrevia, onVer, onCambiar }: { idea: Idea; vistaPrevia: boolean; onVer: () => void; onCambiar: () => void }) {
+  const video = analizarUrlVideo(idea.ejemploUrl)
+  if (!video) return null
+  const deInstagram = video.plataforma === 'instagram'
+  const abrir = deInstagram ? onVer : () => abrirEnPestana(video.url)
+
+  return (
+    <div className="mt-3 flex gap-3 rounded-xl border border-line bg-ink/[0.03] p-2.5">
+      <button
+        type="button"
+        onClick={abrir}
+        aria-label={deInstagram ? 'Ver el video de ejemplo' : 'Ver el video de ejemplo en TikTok'}
+        className={cn(
+          'relative aspect-[4/5] w-20 shrink-0 overflow-hidden rounded-lg',
+          deInstagram ? 'bg-gradient-to-br from-fuchsia-600 via-rose-500 to-amber-400' : 'bg-gradient-to-br from-zinc-900 via-zinc-800 to-cyan-900',
+        )}
+      >
+        {deInstagram && vistaPrevia && <VistaPreviaReel url={video.url} titulo={idea.titulo} />}
+        <span className="absolute inset-0 grid place-items-center bg-black/15">
+          <span className="grid size-8 place-items-center rounded-full bg-white/90 text-zinc-900 shadow">
+            <Play className="ml-0.5 size-4 fill-current" />
+          </span>
+        </span>
+      </button>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <p className="text-[11px] font-bold uppercase tracking-wide text-faint">Video de ejemplo · {deInstagram ? 'Instagram' : 'TikTok'}</p>
+        {idea.ejemploNota && <p className="mt-0.5 line-clamp-3 text-xs leading-snug text-ink">{idea.ejemploNota}</p>}
+        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1.5">
+          <button type="button" onClick={abrir} className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline dark:text-brand-300">
+            {deInstagram ? <Play className="size-3.5" /> : <ExternalLink className="size-3.5" />}
+            {deInstagram ? 'Verlo' : 'Verlo en TikTok'}
+          </button>
+          <button type="button" onClick={onCambiar} className="text-xs font-semibold text-muted hover:text-ink">
+            Cambiar
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Para poner a mano el video de ejemplo de una idea (o cambiarlo, o quitarlo). */
+function FormularioEjemplo(props: { dialogo: Dialogo<Idea>; onListo: (hay: boolean) => void }) {
+  return <CamposEjemplo key={props.dialogo.clave} {...props} />
+}
+
+function CamposEjemplo({ dialogo, onListo }: { dialogo: Dialogo<Idea>; onListo: (hay: boolean) => void }) {
+  const idea = dialogo.valor
+  const [url, setUrl] = useState(idea?.ejemploUrl ?? '')
+  const [nota, setNota] = useState(idea?.ejemploNota ?? '')
+  const valido = url.trim() === '' || analizarUrlVideo(url) !== null
+
+  return (
+    <FormModal
+      open={dialogo.abierto}
+      onClose={dialogo.cerrar}
+      titulo="Video de ejemplo"
+      descripcion="Pegá el link de un reel de Instagram o de un video de TikTok que haga algo parecido. Dejalo vacío para quitarlo."
+      etiquetaGuardar="Guardar"
+      onSubmit={async () => {
+        if (!idea) return
+        if (!(await cambiarEjemploIdea(idea.id, url, nota))) throw new ErrorDeValidacion('Ese link no es de un reel de Instagram ni de un video de TikTok.')
+        onListo(url.trim() !== '')
+      }}
+    >
+      <Campo etiqueta="Link del video" ayuda={valido ? undefined : 'Tiene que ser el link de un reel de Instagram o de un video de TikTok.'}>
+        {(id) => <Input id={id} type="url" inputMode="url" placeholder="https://www.instagram.com/reel/..." value={url} onChange={(e) => setUrl(e.target.value)} />}
+      </Campo>
+      <Campo etiqueta="Qué tiene de bueno" opcional>
+        {(id) => <Input id={id} placeholder="Ej.: 2M de vistas, el gancho del principio" value={nota} onChange={(e) => setNota(e.target.value)} />}
+      </Campo>
+    </FormModal>
   )
 }
 

@@ -1,5 +1,5 @@
 import { diasHasta } from '../lib/dates'
-import type { EtapaVideo, VideoPlan } from './types'
+import type { EtapaVideo, EventoCalendario, VideoPlan } from './types'
 
 /** Las etapas en orden. `publicado` es el final: ahí el video ya no pide nada. */
 export const etapas: readonly EtapaVideo[] = ['idea', 'guion', 'grabar', 'editar', 'publicar', 'publicado']
@@ -70,3 +70,32 @@ export function cuentaPorEtapa(videos: VideoPlan[]): Record<EtapaVideo, number> 
   for (const v of videos) cuenta[v.etapa]++
   return cuenta
 }
+
+/** Los eventos del calendario de los videos del plan tienen este prefijo en el id. */
+export const prefijoIdVideoPlan = 'video-plan-'
+export const esVideoDelPlan = (e: { id: string }): boolean => e.id.startsWith(prefijoIdVideoPlan)
+
+/**
+ * Los videos del plan que tienen fecha de publicación, como eventos del calendario,
+ * para los días entre `desde` y `hasta` (inclusive). Aparecen solos; los ya
+ * publicados llevan "✓" adelante (y por eso no avisan).
+ */
+export function videosComoEventos(videos: VideoPlan[], desde: Date, hasta: Date, nombreCliente: (v: VideoPlan) => string = (v) => v.cliente): EventoCalendario[] {
+  const inicio = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate()).getTime()
+  const fin = new Date(hasta.getFullYear(), hasta.getMonth(), hasta.getDate()).getTime()
+  return videos
+    .filter((v) => v.fechaPublicacion !== null && v.fechaPublicacion.getTime() >= inicio && v.fechaPublicacion.getTime() <= fin + 86_399_999)
+    .map((v) => {
+      const cliente = nombreCliente(v)
+      return {
+        id: `${prefijoIdVideoPlan}${v.id}`,
+        titulo: `${v.etapa === 'publicado' ? '✓ ' : ''}Video: ${v.titulo}`,
+        fecha: v.fechaPublicacion!,
+        descripcion: [etiquetaEtapa[v.etapa], cliente].filter(Boolean).join(' · '),
+        colaboracionId: null,
+        tipo: 'video' as const,
+        abonoId: v.abonoId,
+      }
+    })
+}
+

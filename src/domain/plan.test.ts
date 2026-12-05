@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { bancoDeIdeas } from './bancoIdeas'
 import { ideasDeCliente, ideasDeClientes, ordenarIdeas } from './ideas'
-import { cuentaPorEtapa, etapaAnterior, queHagoAhora, siguienteEtapa } from './plan'
+import { armarAvisoDiario } from './avisosDiarios'
+import { cuentaPorEtapa, etapaAnterior, queHagoAhora, siguienteEtapa, videosComoEventos } from './plan'
 import { rubros } from './rubros'
 import type { Idea, VideoPlan } from './types'
 
@@ -13,7 +14,7 @@ const video = (p: Partial<VideoPlan> = {}): VideoPlan => ({
 })
 
 const idea = (p: Partial<Idea> = {}): Idea => ({
-  id: 'i', titulo: 'Idea', rubro: 'gastronomia', tipo: 'marketing', formato: '', gancho: '', pasos: [], audio: '', abonoId: null, origen: 'banco', estado: 'nueva',
+  id: 'i', titulo: 'Idea', rubro: 'gastronomia', tipo: 'marketing', formato: '', gancho: '', pasos: [], audio: '', ejemploUrl: '', ejemploNota: '', abonoId: null, origen: 'banco', estado: 'nueva',
   creadaEn: new Date(2026, 11, 1), ...p,
 })
 
@@ -106,5 +107,38 @@ describe('banco de ideas', () => {
   it('trae ideas para los rubros de los clientes actuales', () => {
     expect(bancoDeIdeas.filter((i) => i.rubro === 'gastronomia').length).toBeGreaterThanOrEqual(15)
     expect(bancoDeIdeas.filter((i) => i.rubro === 'tecnologia').length).toBeGreaterThanOrEqual(15)
+  })
+})
+
+describe('videos del plan en el calendario', () => {
+  const lunes = new Date(2026, 11, 7)
+  const domingo = new Date(2026, 11, 13)
+
+  it('los videos con fecha aparecen ese día, con su etapa y cliente; los sin fecha o fuera del rango no', () => {
+    const eventos = videosComoEventos(
+      [
+        video({ id: 'a', titulo: 'Unboxing', fechaPublicacion: new Date(2026, 11, 9), etapa: 'editar', cliente: 'Wiccao' }),
+        video({ id: 'b', fechaPublicacion: null }),
+        video({ id: 'c', fechaPublicacion: new Date(2026, 11, 20) }),
+      ],
+      lunes,
+      domingo,
+    )
+    expect(eventos).toHaveLength(1)
+    expect(eventos[0]).toMatchObject({ id: 'video-plan-a', titulo: 'Video: Unboxing', tipo: 'video', descripcion: 'Editar · Wiccao' })
+  })
+
+  it('los publicados llevan ✓ y por eso no avisan', () => {
+    const [e] = videosComoEventos([video({ fechaPublicacion: new Date(2026, 11, 9), etapa: 'publicado' })], lunes, domingo)
+    expect(e.titulo.startsWith('✓')).toBe(true)
+  })
+
+  it('el aviso del día incluye el video que se publica hoy', () => {
+    const aviso = armarAvisoDiario(
+      { eventos: [], abonos: [], tareas: [], reglas: [], consultas: [], videos: [video({ titulo: 'Unboxing', fechaPublicacion: new Date(2026, 11, 9) })] },
+      new Date(2026, 11, 9),
+    )
+    expect(aviso?.cuerpo).toBe('Video: Unboxing')
+    expect(aviso?.url).toBe('/#/calendario')
   })
 })

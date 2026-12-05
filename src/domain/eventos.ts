@@ -1,6 +1,9 @@
 import type { EventoCalendario, TipoEvento } from './types'
 
-export const tiposEvento: readonly TipoEvento[] = ['evento', 'colaboracion', 'abono', 'tarea', 'reunion', 'grabacion']
+export const tiposEvento: readonly TipoEvento[] = ['evento', 'colaboracion', 'abono', 'tarea', 'reunion', 'grabacion', 'video']
+
+/** Los que se eligen al cargar un evento a mano (los videos del plan aparecen solos). */
+export const tiposEventoManuales: readonly TipoEvento[] = tiposEvento.filter((t) => t !== 'video')
 
 export const etiquetaTipoEvento: Record<TipoEvento, string> = {
   evento: 'Evento',
@@ -9,6 +12,7 @@ export const etiquetaTipoEvento: Record<TipoEvento, string> = {
   tarea: 'Tarea',
   reunion: 'Reunión',
   grabacion: 'Grabación',
+  video: 'Video del plan',
 }
 
 /**

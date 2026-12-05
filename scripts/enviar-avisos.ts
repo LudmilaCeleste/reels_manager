@@ -1,8 +1,10 @@
 /**
- * Manda el aviso del día (las tareas de hoy, o una invitación a entrar a la app si no
- * hay nada) a los teléfonos que activaron las notificaciones, todos los días a las 9:00.
- * Lo corre GitHub Actions todas las mañanas (.github/workflows/avisos.yml);
- * también se puede correr a mano:
+ * Manda el aviso del día (lo que hay hoy en el calendario, o una invitación a entrar a la
+ * app si no hay nada) a los teléfonos que activaron las notificaciones, todos los días a
+ * las 9:00 de España. Lo corre GitHub Actions varias veces cada mañana
+ * (.github/workflows/avisos.yml): GitHub atrasa los trabajos programados, así que la
+ * primera corrida que llega a tiempo espera hasta las 9:00 y manda, y las demás no hacen
+ * nada (ver src/domain/horarioAvisos.ts). También se puede correr a mano:
  *
  *   FIREBASE_SERVICE_ACCOUNT='{...}' VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... \
  *     npx tsx scripts/enviar-avisos.ts [--prueba] [--simular]
@@ -14,14 +16,16 @@
  * teléfono es lo mismo que muestra el cartel de arriba.
  */
 import { cert, initializeApp } from 'firebase-admin/app'
-import { getFirestore, Timestamp } from 'firebase-admin/firestore'
+import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import webpush from 'web-push'
-import { aAbono, aConsulta, aEvento, aRegla, aTarea, COLECCION } from '../src/data/mappers.ts'
+import { aAbono, aConsulta, aEvento, aRegla, aTarea, aVideo, COLECCION } from '../src/data/mappers.ts'
 import type { Doc } from '../src/data/backend.ts'
 import { armarAvisoDiario } from '../src/domain/avisosDiarios.ts'
+import { decidirEnvio, ZONA_AVISOS } from '../src/domain/horarioAvisos.ts'
 
-// Las fechas de la base están guardadas a medianoche de Argentina.
-process.env.TZ = 'America/Argentina/Buenos_Aires'
+// La app se usa en España: las fechas de la base están guardadas a medianoche de España,
+// y "hoy" tiene que ser el día de España.
+process.env.TZ = ZONA_AVISOS
 
 const argumentos = new Set(process.argv.slice(2))
 const prueba = argumentos.has('--prueba') || process.env.PRUEBA === 'true'
@@ -50,22 +54,41 @@ const db = getFirestore()
 const leer = async (coleccion: string): Promise<Doc[]> =>
   (await db.collection(coleccion).get()).docs.map((d) => ({ id: d.id, data: convertir(d.data()) as Doc['data'] }))
 
+// Antes de leer todo: si es muy temprano, muy tarde o ya se mandó hoy, no hay nada que hacer.
+const marcaDelDia = (dia: string) => db.collection(COLECCION.config).doc(`aviso-${dia}`)
+let decision = decidirEnvio(new Date(), false)
+if (!prueba) {
+  decision = decidirEnvio(new Date(), (await marcaDelDia(decision.dia).get()).exists)
+  if (decision.tipo === 'saltear') {
+    console.log(`No se manda: ${decision.motivo}.`)
+    process.exit(0)
+  }
+}
+
 const hoy = new Date()
 hoy.setHours(0, 0, 0, 0)
 
-const [eventos, abonos, tareas, reglas, consultas, suscripciones] = await Promise.all([
+const [eventos, abonos, tareas, reglas, consultas, videos, suscripciones] = await Promise.all([
   leer(COLECCION.eventos),
   leer(COLECCION.abonos),
   leer(COLECCION.tareas),
   leer(COLECCION.reglas),
   leer(COLECCION.consultas),
+  leer(COLECCION.videosPlan),
   leer(COLECCION.suscripcionesPush),
 ])
 
 const aviso = prueba
   ? { titulo: 'AceMedia Marketing', cuerpo: 'Prueba: las notificaciones funcionan ✓', url: '/' }
   : armarAvisoDiario(
-      { eventos: eventos.map(aEvento), abonos: abonos.map(aAbono), tareas: tareas.map(aTarea), reglas: reglas.map(aRegla), consultas: consultas.map(aConsulta) },
+      {
+        eventos: eventos.map(aEvento),
+        abonos: abonos.map(aAbono),
+        tareas: tareas.map(aTarea),
+        reglas: reglas.map(aRegla),
+        consultas: consultas.map(aConsulta),
+        videos: videos.map(aVideo),
+      },
       hoy,
     )
 
@@ -80,16 +103,18 @@ if (simular) {
   process.exit(0)
 }
 
-// GitHub puede atrasar los trabajos programados varios minutos. Se programa un rato antes y
-// acá se espera hasta las 9:00 para que la notificación llegue a esa hora (si ya pasó, se manda ya).
-const HORA_DE_ENVIO = 9
-const ESPERA_MAXIMA_MIN = 25
-const objetivo = new Date()
-objetivo.setHours(HORA_DE_ENVIO, 0, 0, 0)
-const faltaMs = objetivo.getTime() - Date.now()
-if (!prueba && faltaMs > 0 && faltaMs <= ESPERA_MAXIMA_MIN * 60_000) {
-  console.log(`Faltan ${Math.ceil(faltaMs / 60_000)} min para las ${HORA_DE_ENVIO}:00; espero para mandar a esa hora.`)
-  await new Promise((resolver) => setTimeout(resolver, faltaMs))
+if (!prueba && decision.tipo === 'enviar') {
+  if (decision.esperarMs > 0) {
+    console.log(`Faltan ${Math.ceil(decision.esperarMs / 60_000)} min para las 9:00 de España; espero para mandar a esa hora.`)
+    await new Promise((resolver) => setTimeout(resolver, decision.esperarMs))
+  }
+  // Candado del día: si otra corrida ya lo tomó (o ya mandó), esta no manda nada.
+  try {
+    await marcaDelDia(decision.dia).create({ enviadoEn: FieldValue.serverTimestamp() })
+  } catch {
+    console.log('Otra corrida ya mandó (o está mandando) el aviso de hoy.')
+    process.exit(0)
+  }
 }
 
 webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? 'mailto:aguscatbernal@gmail.com', requerida('VAPID_PUBLIC_KEY'), requerida('VAPID_PRIVATE_KEY'))

@@ -28,7 +28,8 @@ export interface Reel {
 }
 
 /** Qué clase de cosa es un evento del calendario (define su color). */
-export type TipoEvento = 'evento' | 'colaboracion' | 'abono' | 'tarea' | 'reunion' | 'grabacion'
+/** `video` = un video del Plan con fecha de publicación (aparece solo; no se carga a mano). */
+export type TipoEvento = 'evento' | 'colaboracion' | 'abono' | 'tarea' | 'reunion' | 'grabacion' | 'video'
 
 export interface EventoCalendario {
   id: string
@@ -194,9 +195,14 @@ export interface Idea {
   pasos: string[]
   /** Qué tipo de audio le queda (opcional). */
   audio: string
+  /** Un video real de Instagram o TikTok que hizo algo parecido y funcionó ('' si no hay). */
+  ejemploUrl: string
+  /** Qué es ese video y por qué sirve de ejemplo (de quién es, cuántas vistas tuvo...). */
+  ejemploNota: string
   /** Si es una idea pensada para un cliente puntual (las de la IA). */
   abonoId: string | null
-  origen: 'banco' | 'ia'
+  /** banco: viene con la app · ia: la buscó la IA · propia: la mandaron desde Instagram o TikTok. */
+  origen: 'banco' | 'ia' | 'propia'
   estado: EstadoIdea
   creadaEn: Date
 }

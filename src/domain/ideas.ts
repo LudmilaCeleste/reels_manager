@@ -25,6 +25,6 @@ export function ideasDeClientes(ideas: Idea[], clientes: Pick<Abono, 'id' | 'rub
 
 /** Para la lista: primero las guardadas, después las de la IA (más nuevas primero) y después el banco. */
 export function ordenarIdeas(ideas: Idea[]): Idea[] {
-  const peso = (i: Idea) => (i.estado === 'guardada' ? 0 : i.origen === 'ia' ? 1 : 2)
+  const peso = (i: Idea) => (i.estado === 'guardada' ? 0 : i.origen !== 'banco' ? 1 : 2)
   return [...ideas].sort((a, b) => peso(a) - peso(b) || b.creadaEn.getTime() - a.creadaEn.getTime() || a.titulo.localeCompare(b.titulo, 'es'))
 }

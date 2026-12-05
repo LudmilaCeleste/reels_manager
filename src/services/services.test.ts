@@ -9,7 +9,7 @@ import { eliminarColaboracion, guardarColaboracion } from './colaboraciones'
 import { guardarEvento } from './calendario'
 import { guardarCuenta } from './cuentas'
 import { guardarAbono } from './abonos'
-import { cambiarEstadoIdea, pasarIdeaAlPlan, sembrarBancoDeIdeas } from './ideas'
+import { agregarIdeaPropia, cambiarEjemploIdea, cambiarEstadoIdea, pasarIdeaAlPlan, sembrarBancoDeIdeas } from './ideas'
 import { eliminarPublicados, guardarVideo, moverVideo } from './plan'
 import { cambiarVistoReel, guardarReel } from './simples'
 import { cambiarHechaTarea, eliminarTareasHechas, generarTareasRecurrentes, guardarRegla, guardarTarea } from './tareas'
@@ -401,6 +401,43 @@ describe('reels vistos y rubro de los abonos', () => {
     expect(a.rubro).toBe('tecnologia')
     await guardarAbono({ ...datos, montoMensual: 350 }, a)
     expect((await backend().getAll(COLECCION.abonos)).map(aAbono)[0]).toMatchObject({ rubro: 'tecnologia', montoMensual: 350 })
+  })
+})
+
+describe('videos de ejemplo y videos compartidos', () => {
+  it('guarda como idea un video mandado desde TikTok o Instagram, con el link limpio', async () => {
+    const idea = await agregarIdeaPropia({
+      titulo: ' POV del cliente de siempre ',
+      abonoId: 'bar-pepe',
+      rubro: 'gastronomia',
+      ejemploUrl: 'https://www.instagram.com/reel/DgdXP7MBPFz/?igsh=abc',
+      ejemploNota: 'el gancho',
+    })
+    const guardada = aIdea((await backend().getAll(COLECCION.ideas)).find((d) => d.id === idea.id)!)
+    expect(guardada).toMatchObject({ titulo: 'POV del cliente de siempre', origen: 'propia', estado: 'guardada', abonoId: 'bar-pepe', ejemploUrl: 'https://www.instagram.com/reel/DgdXP7MBPFz/', ejemploNota: 'el gancho' })
+  })
+
+  it('no guarda links que no son de videos ni ideas sin título', async () => {
+    const base = { titulo: 'X', abonoId: null, rubro: 'gastronomia' as const, ejemploNota: '' }
+    await expect(agregarIdeaPropia({ ...base, ejemploUrl: 'https://www.instagram.com/bar.pepe/' })).rejects.toBeInstanceOf(ErrorDeValidacion)
+    await expect(agregarIdeaPropia({ ...base, titulo: '  ', ejemploUrl: 'https://vm.tiktok.com/ZMabc123/' })).rejects.toBeInstanceOf(ErrorDeValidacion)
+  })
+
+  it('pone, cambia y quita el video de ejemplo de una idea', async () => {
+    await sembrarBancoDeIdeas()
+    const id = bancoDeIdeas[0].id
+    const leer = async () => aIdea((await backend().getAll(COLECCION.ideas)).find((d) => d.id === id)!)
+    expect(await cambiarEjemploIdea(id, 'https://www.youtube.com/watch?v=x')).toBe(false)
+    expect(await cambiarEjemploIdea(id, 'https://www.tiktok.com/@bar/video/7714103616696667423?lang=es', '1M de vistas')).toBe(true)
+    expect(await leer()).toMatchObject({ ejemploUrl: 'https://www.tiktok.com/@bar/video/7714103616696667423', ejemploNota: '1M de vistas' })
+    expect(await cambiarEjemploIdea(id, '')).toBe(true)
+    expect(await leer()).toMatchObject({ ejemploUrl: '', ejemploNota: '' })
+  })
+
+  it('al pasar una idea al plan, el video de ejemplo queda en las notas', async () => {
+    const idea = await agregarIdeaPropia({ titulo: 'Idea', abonoId: null, rubro: 'tecnologia', ejemploUrl: 'https://vm.tiktok.com/ZMabc123/', ejemploNota: '' })
+    const video = await pasarIdeaAlPlan(idea, null)
+    expect(video.notas).toContain('Video de ejemplo: https://vm.tiktok.com/ZMabc123/')
   })
 })
 

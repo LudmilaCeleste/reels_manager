@@ -1,7 +1,8 @@
 import { cobrosComoEventos } from './abonos'
 import { avisosDelCalendario, etiquetaTipoEvento, tipoDeEvento } from './eventos'
+import { videosComoEventos } from './plan'
 import { esUrgente, recordatoriosDeHoy } from './tareas'
-import type { Abono, Consulta, EventoCalendario, ReglaTarea, Tarea } from './types'
+import type { Abono, Consulta, EventoCalendario, ReglaTarea, Tarea, VideoPlan } from './types'
 
 export interface DatosAvisos {
   eventos: EventoCalendario[]
@@ -9,6 +10,8 @@ export interface DatosAvisos {
   tareas: Tarea[]
   reglas: ReglaTarea[]
   consultas: Consulta[]
+  /** Los videos del plan: los que se publican ese día también avisan. */
+  videos?: VideoPlan[]
 }
 
 export interface AvisoDiario {
@@ -71,12 +74,12 @@ export function armarAvisoDiario(datos: DatosAvisos, hoy: Date, que: QueAvisar =
   let hayDelCalendario = false
 
   if (que.deHoy || que.deManana) {
-    const delCalendario = avisosDelCalendario([...datos.eventos, ...cobrosComoEventos(datos.abonos, hoy, manana)], hoy).filter(
+    const delCalendario = avisosDelCalendario([...datos.eventos, ...cobrosComoEventos(datos.abonos, hoy, manana), ...videosComoEventos(datos.videos ?? [], hoy, manana)], hoy).filter(
       ({ cuando }) => cuando === 'hoy' || que.deManana,
     )
     for (const { evento, cuando } of delCalendario) {
       const tipo = tipoDeEvento(evento)
-      const etiqueta = tipo === 'evento' || tipo === 'tarea' ? '' : ` (${etiquetaTipoEvento[tipo].toLowerCase()})`
+      const etiqueta = tipo === 'evento' || tipo === 'tarea' || tipo === 'video' ? '' : ` (${etiquetaTipoEvento[tipo].toLowerCase()})`
       // Si solo se avisa lo de hoy, "Hoy:" sobra; con lo de mañana hace falta para distinguir.
       const prefijo = que.deManana ? `${cuando === 'hoy' ? 'Hoy' : 'Mañana'}: ` : ''
       lineas.push(`${prefijo}${evento.titulo}${etiqueta}`)

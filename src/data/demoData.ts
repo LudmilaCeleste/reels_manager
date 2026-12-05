@@ -221,7 +221,8 @@ export function crearBackendDemo(hoy: Date = new Date()): MemoryBackend {
       data: {
         titulo: 'El reparador responde: "¿esto tiene arreglo?"', rubro: 'tecnologia', tipo: 'gracioso', formato: 'Respuesta a comentarios',
         gancho: 'Captura de un comentario: "Se me cayó en la sopa, ¿tiene arreglo?"', pasos: ['Mostrá el comentario', 'El técnico abre el móvil con cara seria', 'Final: funcionando y "traelo antes de tirarlo"'],
-        audio: 'Audio de suspense', abonoId: 'a5', origen: 'ia', estado: 'nueva', creadaEn: hace(300),
+        audio: 'Audio de suspense', ejemploUrl: 'https://www.tiktok.com/@tiktok/video/7714103616696667423', ejemploNota: 'Video de muestra (en la app real, la IA busca uno que haya funcionado)',
+        abonoId: 'a5', origen: 'ia', estado: 'nueva', creadaEn: hace(300),
       },
     },
     {
@@ -229,7 +230,8 @@ export function crearBackendDemo(hoy: Date = new Date()): MemoryBackend {
       data: {
         titulo: 'La brasa en cámara lenta', rubro: 'gastronomia', tipo: 'tendencia', formato: 'ASMR + cámara lenta',
         gancho: 'El chisporroteo de la carne al tocar la parrilla', pasos: ['Grabá en cámara lenta el momento de poner la carne', 'Primer plano del corte', 'Cierre con el plato y el horario de la noche'],
-        audio: 'Solo el sonido real', abonoId: 'a1', origen: 'ia', estado: 'nueva', creadaEn: hace(200),
+        audio: 'Solo el sonido real', ejemploUrl: 'https://www.instagram.com/reel/DgLBIFYxY4O/', ejemploNota: 'Video de muestra (en la app real, la IA busca uno que haya funcionado)',
+        abonoId: 'a1', origen: 'ia', estado: 'nueva', creadaEn: hace(200),
       },
     },
   ])

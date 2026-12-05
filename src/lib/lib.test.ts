@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { claveMes, diaIso, listaDeDias } from './dates'
 import { esLinkDeInstagramValido, normalizarUsuarioInstagram, urlEmbebidaReel } from './instagram'
 import { formatearPrecio, parsearMonto } from './money'
+import { analizarUrlVideo, extraerUrlVideo } from './videos'
 
 describe('parsearMonto', () => {
   it('acepta un número simple', () => {
@@ -98,6 +99,46 @@ describe('formatearPrecio', () => {
 
   it('muestra los centavos solo si los hay', () => {
     expect(sinEspacios(formatearPrecio(15000.5))).toBe('15.000,50 €')
+  })
+})
+
+describe('analizarUrlVideo', () => {
+  it('reconoce reels de Instagram y los deja limpios', () => {
+    expect(analizarUrlVideo('https://www.instagram.com/reel/DgdXP7MBPFz/?utm_source=ig_web_copy_link')).toEqual({ plataforma: 'instagram', url: 'https://www.instagram.com/reel/DgdXP7MBPFz/' })
+    expect(analizarUrlVideo('https://instagram.com/reels/DgdXP7MBPFz')?.url).toBe('https://www.instagram.com/reel/DgdXP7MBPFz/')
+    expect(analizarUrlVideo('https://www.instagram.com/instagram/reel/DgdXP7MBPFz/')?.url).toBe('https://www.instagram.com/reel/DgdXP7MBPFz/')
+    expect(analizarUrlVideo('https://www.instagram.com/p/ABCDE123/')?.url).toBe('https://www.instagram.com/p/ABCDE123/')
+  })
+
+  it('reconoce videos de TikTok', () => {
+    expect(analizarUrlVideo('https://www.tiktok.com/@tiktok/video/7714103616696667423?is_from_webapp=1')).toEqual({
+      plataforma: 'tiktok',
+      url: 'https://www.tiktok.com/@tiktok/video/7714103616696667423',
+    })
+    expect(analizarUrlVideo('https://m.tiktok.com/@bar.pepe/video/7714103616696667423')?.plataforma).toBe('tiktok')
+  })
+
+  it('rechaza perfiles, otras páginas y cualquier cosa que no sea un video', () => {
+    expect(analizarUrlVideo('https://www.instagram.com/instagram/')).toBeNull()
+    expect(analizarUrlVideo('https://www.tiktok.com/@tiktok')).toBeNull()
+    expect(analizarUrlVideo('https://www.tiktok.com/@tiktok/video/abc')).toBeNull()
+    expect(analizarUrlVideo('https://www.youtube.com/watch?v=x')).toBeNull()
+    expect(analizarUrlVideo('no es un link')).toBeNull()
+    expect(analizarUrlVideo('javascript:alert(1)')).toBeNull()
+  })
+})
+
+describe('links compartidos desde las apps', () => {
+  it('acepta los links cortos de TikTok', () => {
+    expect(analizarUrlVideo('https://vm.tiktok.com/ZMabc123/')).toEqual({ plataforma: 'tiktok', url: 'https://vm.tiktok.com/ZMabc123/' })
+    expect(analizarUrlVideo('https://www.tiktok.com/t/ZTabc123')?.url).toBe('https://www.tiktok.com/t/ZTabc123/')
+  })
+
+  it('saca el link del texto que mandan al compartir', () => {
+    expect(extraerUrlVideo(null, 'Mirá este video de @bar https://vm.tiktok.com/ZMabc123/ ¡qué bueno!')?.url).toBe('https://vm.tiktok.com/ZMabc123/')
+    expect(extraerUrlVideo('', 'https://www.instagram.com/reel/DgdXP7MBPFz/?igsh=MTc4MmM1YmI2Ng==')?.url).toBe('https://www.instagram.com/reel/DgdXP7MBPFz/')
+    expect(extraerUrlVideo('https://www.instagram.com/reel/DgdXP7MBPFz/.', undefined)?.plataforma).toBe('instagram')
+    expect(extraerUrlVideo('Hola', 'https://example.com/x')).toBeNull()
   })
 })
 

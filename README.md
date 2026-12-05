@@ -183,6 +183,17 @@ toque (entran en la etapa Guion, con la idea en las notas). Datos en la colecci�
   `ANTHROPIC_API_KEY` en GitHub (se crea en console.anthropic.com → API Keys); sin él, el trabajo se salta.
   Para negocios de vapeo, las ideas no muestran consumo ni promocionan el vapeo (está muy restringido en
   España y en Instagram).
+- **Videos de ejemplo**: en la misma corrida, el script busca con el buscador web de la API (limitado a
+  tiktok.com e instagram.com) un video real que haya funcionado haciendo algo parecido a cada idea sin
+  ejemplo: las nuevas y unas cuantas de antes, también del banco (`EJEMPLOS_POR_CLIENTE`, 6 por defecto).
+  Solo acepta links que aparecieron en los resultados de búsqueda; si no encuentra, no vuelve a buscar esa
+  idea por 30 días (`ejemploBuscadoEn`). En la tarjeta, los de Instagram se ven en chiquito y en grande dentro
+  de la app; los de TikTok se abren en TikTok (su reproductor no funciona embebido en España por las cookies).
+  También se puede poner uno a mano ("Poner un video de ejemplo").
+- **Mandar videos a la app** (`/#/compartir`): el manifiesto declara un `share_target`, así que en Android,
+  con la app instalada, aparece como "AceMedia" en el menú Compartir de Instagram y TikTok. El video se
+  guarda como idea para un cliente (origen `propia`) o como reel de ejemplo. En iPhone (Safari no soporta
+  `share_target`) se copia el link y se pega en esa pantalla con el botón "Pegar".
 
 ## Reels
 
