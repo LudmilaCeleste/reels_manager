@@ -16,6 +16,7 @@ const abono = (p: Partial<Abono> = {}): Abono => ({
   activo: true,
   mesesPagados: [],
   color: null,
+  rubro: null,
   ...p,
 })
 

@@ -2,13 +2,14 @@ import { Check, Euro } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useState } from 'react'
 import { coloresAbono, colorAbonoPorDefecto } from '../../domain/colores'
-import { ErrorDeValidacion, type Abono, type ColorAbono } from '../../domain/types'
+import { etiquetaRubro, rubros } from '../../domain/rubros'
+import { ErrorDeValidacion, type Abono, type ColorAbono, type Rubro } from '../../domain/types'
 import { cn } from '../../lib/cn'
 import { textoSobre } from '../../ui/estilosEvento'
 import { aInputMes, desdeInputMes, etiquetaMes } from '../../lib/dates'
 import { parsearMonto } from '../../lib/money'
 import { guardarAbono } from '../../services/abonos'
-import { Campo, Input, Textarea } from '../../ui/Fields'
+import { Campo, Input, Select, Textarea } from '../../ui/Fields'
 import { FormModal } from '../../ui/FormModal'
 import type { Dialogo } from '../../ui/useDialogo'
 
@@ -26,6 +27,7 @@ function Formulario({ dialogo }: { dialogo: Dialogo<Abono> }) {
   const [desde, setDesde] = useState(aInputMes(existente?.desde ?? new Date()))
   const [descripcion, setDescripcion] = useState(existente?.descripcion ?? '')
   const [color, setColor] = useState<ColorAbono>(existente?.color ?? colorAbonoPorDefecto)
+  const [rubro, setRubro] = useState<Rubro | ''>(existente?.rubro ?? '')
 
   async function guardar() {
     const importe = parsearMonto(monto)
@@ -35,7 +37,7 @@ function Formulario({ dialogo }: { dialogo: Dialogo<Abono> }) {
     const fechaDesde = desdeInputMes(desde)
     if (!fechaDesde) throw new ErrorDeValidacion('Elegí desde qué mes se cobra')
 
-    await guardarAbono({ nombreCliente: nombre, instagramCliente: instagram, descripcion, montoMensual: importe, diaCobro: diaNumero, desde: fechaDesde, color }, existente)
+    await guardarAbono({ nombreCliente: nombre, instagramCliente: instagram, descripcion, montoMensual: importe, diaCobro: diaNumero, desde: fechaDesde, color, rubro: rubro === '' ? null : rubro }, existente)
   }
 
   const fechaDesde = desdeInputMes(desde)
@@ -73,6 +75,19 @@ function Formulario({ dialogo }: { dialogo: Dialogo<Abono> }) {
 
       <Campo etiqueta="Cobra desde" ayuda={fechaDesde ? `Empieza a contar desde ${etiquetaMes(fechaDesde)}.` : undefined}>
         {(id) => <Input id={id} type="month" value={desde} onChange={(e) => setDesde(e.target.value)} />}
+      </Campo>
+
+      <Campo etiqueta="Rubro" opcional ayuda="Con el rubro, en Ideas aparecen ideas de videos pensadas para este cliente.">
+        {(id) => (
+          <Select id={id} value={rubro} onChange={(e) => setRubro(e.target.value as Rubro | '')}>
+            <option value="">Sin elegir</option>
+            {rubros.map((r) => (
+              <option key={r} value={r}>
+                {etiquetaRubro[r]}
+              </option>
+            ))}
+          </Select>
+        )}
       </Campo>
 
       <div>

@@ -1,0 +1,349 @@
+import { motion } from 'framer-motion'
+import { ArrowRight, Lightbulb, Music, RotateCcw, Sparkles, Star, ThumbsDown } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAbonos, useIdeas } from '../../data/useData'
+import { etiquetaTipoIdea, ideasDeCliente, ideasDeClientes, ordenarIdeas, tiposIdea } from '../../domain/ideas'
+import { etiquetaRubro } from '../../domain/rubros'
+import type { Abono, Idea, TipoIdea } from '../../domain/types'
+import { cn } from '../../lib/cn'
+import { aInputFecha, desdeInputFecha } from '../../lib/dates'
+import { cambiarEstadoIdea, pasarIdeaAlPlan, sembrarBancoDeIdeas } from '../../services/ideas'
+import { Badge, type TonoBadge } from '../../ui/Badge'
+import { Button } from '../../ui/Button'
+import { Card } from '../../ui/Card'
+import { colorDeAbono } from '../../ui/estilosEvento'
+import { Campo, Input, Select } from '../../ui/Fields'
+import { FormModal } from '../../ui/FormModal'
+import { EmptyState, ItemAnimado, ListaCargando, PageHeader } from '../../ui/Pieces'
+import { Tabs } from '../../ui/Tabs'
+import { useToast } from '../../ui/Toast'
+import { useDialogo, type Dialogo } from '../../ui/useDialogo'
+
+type Vista = 'para-hacer' | 'guardadas' | 'en-plan' | 'descartadas'
+const MIS_CLIENTES = 'mis-clientes'
+const TODO = 'todo'
+
+const tonoTipo: Record<TipoIdea, TonoBadge> = { gracioso: 'aviso', marketing: 'marca', tendencia: 'violeta', educativo: 'info' }
+
+/**
+ * Ideas de videos listas para grabar, filtradas para los clientes con los que se
+ * trabaja (según el rubro de cada uno). Vienen de un banco que trae la app y de
+ * la IA, que suma ideas pensadas para cada cliente. Con un toque pasan al Plan.
+ */
+export function IdeasPage() {
+  const { datos, cargando } = useIdeas()
+  const { datos: abonos } = useAbonos()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const dialogo = useDialogo<Idea>()
+  const [cliente, setCliente] = useState(MIS_CLIENTES)
+  const [tipo, setTipo] = useState<TipoIdea | 'todas'>('todas')
+  const [vista, setVista] = useState<Vista>('para-hacer')
+
+  // La primera vez carga el banco de ideas que viene con la app.
+  useEffect(() => {
+    sembrarBancoDeIdeas().catch(() => undefined)
+  }, [])
+
+  const ideas = datos ?? []
+  const clientes = (abonos ?? []).filter((a) => a.activo).sort((a, b) => a.nombreCliente.localeCompare(b.nombreCliente, 'es'))
+  const sinRubro = clientes.filter((a) => a.rubro === null)
+  const elegido = clientes.find((a) => a.id === cliente)
+
+  const delCliente = useMemo(() => {
+    if (cliente === TODO) return ideas
+    if (elegido) return ideasDeCliente(ideas, elegido)
+    return ideasDeClientes(ideas, clientes)
+  }, [ideas, cliente, elegido, clientes])
+
+  const porTipo = delCliente.filter((i) => tipo === 'todas' || i.tipo === tipo)
+  const enVista = (v: Vista) =>
+    porTipo.filter((i) => (v === 'para-hacer' ? i.estado === 'nueva' || i.estado === 'guardada' : v === 'guardadas' ? i.estado === 'guardada' : v === 'en-plan' ? i.estado === 'en_plan' : i.estado === 'descartada'))
+  const visibles = ordenarIdeas(enVista(vista))
+  const deIA = ideas.filter((i) => i.origen === 'ia').length
+
+  const clienteDeIdea = (i: Idea) => abonos?.find((a) => a.id === i.abonoId)
+
+  async function alternarGuardada(i: Idea) {
+    await cambiarEstadoIdea(i.id, i.estado === 'guardada' ? 'nueva' : 'guardada')
+  }
+
+  async function descartar(i: Idea) {
+    await cambiarEstadoIdea(i.id, 'descartada')
+    toast.info('Idea descartada')
+  }
+
+  return (
+    <>
+      <PageHeader titulo="Ideas para videos" icono={<Lightbulb />} subtitulo="Graciosas y de marketing, pensadas para tus clientes" />
+
+      <Card className="relative mb-5 flex items-start gap-3 overflow-hidden p-4">
+        <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-600 text-white">
+          <Sparkles className="size-[18px]" />
+        </div>
+        <p className="text-sm leading-relaxed text-muted">
+          <span className="font-bold text-ink">La IA suma ideas nuevas para cada cliente los lunes y jueves</span>, según su rubro y lo que hace.{' '}
+          {deIA > 0 ? `Ya hay ${deIA} ${deIA === 1 ? 'idea' : 'ideas'} de la IA.` : 'Todavía no llegó ninguna; mientras, tenés el banco de ideas de la app.'} Las que te gusten, guardalas o pasalas al Plan.
+        </p>
+      </Card>
+
+      {sinRubro.length > 0 && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
+          <span className="text-ink">
+            Para ver ideas de <strong>{sinRubro.map((a) => a.nombreCliente).join(', ')}</strong>, elegí su rubro en el abono (Colaboraciones → Mensuales → Editar).
+          </span>
+          <Button tamano="sm" variante="suave" onClick={() => navigate('/colaboraciones')}>
+            Ir a los abonos
+          </Button>
+        </div>
+      )}
+
+      {/* Para quién */}
+      <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
+        <Chip activo={cliente === MIS_CLIENTES} onClick={() => setCliente(MIS_CLIENTES)}>
+          Mis clientes
+        </Chip>
+        {clientes.map((a) => (
+          <Chip key={a.id} activo={cliente === a.id} onClick={() => setCliente(a.id)} color={colorDeAbono(a).base}>
+            {a.nombreCliente}
+            {a.rubro && <span className="font-normal opacity-70">· {etiquetaRubro[a.rubro]}</span>}
+          </Chip>
+        ))}
+        <Chip activo={cliente === TODO} onClick={() => setCliente(TODO)}>
+          Todo el banco
+        </Chip>
+      </div>
+
+      {/* Qué tipo */}
+      <div className="mb-5 flex flex-wrap gap-1.5">
+        {(['todas', ...tiposIdea] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            aria-pressed={tipo === t}
+            onClick={() => setTipo(t)}
+            className={cn('rounded-full px-3 py-1.5 text-xs font-bold transition-colors', tipo === t ? 'bg-brand-600 text-white' : 'bg-ink/6 text-muted hover:text-ink')}
+          >
+            {t === 'todas' ? 'Todas' : `${etiquetaTipoIdea[t]}s`}
+          </button>
+        ))}
+      </div>
+
+      <Tabs
+        className="mb-5"
+        valor={vista}
+        onChange={setVista}
+        pestanas={[
+          { valor: 'para-hacer', etiqueta: 'Para hacer', cantidad: enVista('para-hacer').length },
+          { valor: 'guardadas', etiqueta: 'Guardadas', cantidad: enVista('guardadas').length, icono: <Star /> },
+          { valor: 'en-plan', etiqueta: 'En el plan', cantidad: enVista('en-plan').length },
+          { valor: 'descartadas', etiqueta: 'Descartadas', cantidad: enVista('descartadas').length },
+        ]}
+      />
+
+      {cargando ? (
+        <ListaCargando />
+      ) : visibles.length === 0 ? (
+        <EmptyState
+          icono={<Lightbulb />}
+          titulo={vista === 'para-hacer' ? 'No hay ideas para este filtro' : 'Nada por acá todavía'}
+          descripcion={
+            vista === 'para-hacer'
+              ? clientes.length === 0
+                ? 'Cargá tus clientes fijos en Colaboraciones → Mensuales, con su rubro, y acá aparecen las ideas para cada uno.'
+                : 'Probá con otro tipo o con "Todo el banco".'
+              : vista === 'guardadas'
+                ? 'Tocá la estrella en una idea para guardarla para más adelante.'
+                : vista === 'en-plan'
+                  ? 'Cuando pases una idea al Plan, aparece acá.'
+                  : 'Las que marques como "No me sirve" quedan acá, por si cambiás de opinión.'
+          }
+        />
+      ) : (
+        <div className="masonry">
+          {visibles.map((i, n) => (
+            <ItemAnimado key={i.id} indice={n} className="mb-4 break-inside-avoid">
+              <TarjetaIdea
+                idea={i}
+                cliente={clienteDeIdea(i)}
+                onGuardar={() => void alternarGuardada(i)}
+                onPlan={() => dialogo.abrir(i)}
+                onDescartar={() => void descartar(i)}
+                onRecuperar={() => void cambiarEstadoIdea(i.id, 'nueva')}
+                onVerPlan={() => navigate('/plan')}
+              />
+            </ItemAnimado>
+          ))}
+        </div>
+      )}
+
+      <AlPlan dialogo={dialogo} clientes={clientes} clienteElegido={elegido} onListo={() => toast.exito('Pasó al Plan de videos')} />
+    </>
+  )
+}
+
+function Chip({ activo, onClick, color, children }: { activo: boolean; onClick: () => void; color?: string; children: React.ReactNode }) {
+  return (
+    <motion.button
+      type="button"
+      aria-pressed={activo}
+      whileTap={{ scale: 0.95 }}
+      onClick={onClick}
+      className={cn(
+        'inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
+        activo ? 'border-ink bg-ink text-surface' : 'border-line bg-surface text-muted hover:text-ink',
+      )}
+    >
+      {color && <span style={{ backgroundColor: color }} className="size-2.5 rounded-full" />}
+      {children}
+    </motion.button>
+  )
+}
+
+interface PropsTarjeta {
+  idea: Idea
+  cliente: Abono | undefined
+  onGuardar: () => void
+  onPlan: () => void
+  onDescartar: () => void
+  onRecuperar: () => void
+  onVerPlan: () => void
+}
+
+function TarjetaIdea({ idea, cliente, onGuardar, onPlan, onDescartar, onRecuperar, onVerPlan }: PropsTarjeta) {
+  const guardada = idea.estado === 'guardada'
+  return (
+    <Card className={cn('p-5', idea.estado === 'descartada' && 'opacity-60')}>
+      <div className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+          <Badge tono={tonoTipo[idea.tipo]}>{etiquetaTipoIdea[idea.tipo]}</Badge>
+          {idea.origen === 'ia' ? (
+            <Badge tono="violeta" icono={<Sparkles className="size-3.5" />}>
+              IA{cliente ? ` · ${cliente.nombreCliente}` : ''}
+            </Badge>
+          ) : (
+            <Badge>{etiquetaRubro[idea.rubro]}</Badge>
+          )}
+        </div>
+        {idea.estado !== 'en_plan' && idea.estado !== 'descartada' && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.85 }}
+            onClick={onGuardar}
+            aria-pressed={guardada}
+            aria-label={guardada ? 'Sacar de guardadas' : 'Guardar para más adelante'}
+            title={guardada ? 'Sacar de guardadas' : 'Guardar para más adelante'}
+            className={cn('grid size-8 shrink-0 place-items-center rounded-full transition-colors', guardada ? 'text-amber-500' : 'text-faint hover:text-amber-500')}
+          >
+            <Star className={cn('size-5', guardada && 'fill-current')} />
+          </motion.button>
+        )}
+      </div>
+
+      <h3 className="mt-3 text-base font-extrabold leading-snug tracking-tight text-ink">{idea.titulo}</h3>
+      {idea.formato && <p className="mt-0.5 text-xs font-semibold text-muted">{idea.formato}</p>}
+
+      {idea.gancho && (
+        <div className="mt-3 rounded-xl bg-brand-500/8 px-3 py-2.5">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-brand-700 dark:text-brand-300">Gancho</p>
+          <p className="mt-0.5 text-sm text-ink">{idea.gancho}</p>
+        </div>
+      )}
+
+      {idea.pasos.length > 0 && (
+        <div className="mt-3">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-faint">Cómo grabarla</p>
+          <ol className="mt-1.5 space-y-1 text-sm text-ink">
+            {idea.pasos.map((p, n) => (
+              <li key={n} className="flex gap-2">
+                <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-ink/8 text-[10px] font-bold text-muted">{n + 1}</span>
+                <span className="leading-snug">{p}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {idea.audio && (
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
+          <Music className="size-3.5 shrink-0" />
+          {idea.audio}
+        </p>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {idea.estado === 'descartada' ? (
+          <Button tamano="sm" icono={<RotateCcw className="size-4" />} onClick={onRecuperar}>
+            Recuperar
+          </Button>
+        ) : idea.estado === 'en_plan' ? (
+          <Button tamano="sm" variante="suave" icono={<ArrowRight className="size-4" />} onClick={onVerPlan}>
+            Ver en el plan
+          </Button>
+        ) : (
+          <>
+            <Button tamano="sm" variante="primario" icono={<ArrowRight className="size-4" />} onClick={onPlan}>
+              Pasar al plan
+            </Button>
+            <Button tamano="sm" variante="fantasma" icono={<ThumbsDown className="size-4" />} onClick={onDescartar}>
+              No me sirve
+            </Button>
+          </>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+interface PropsAlPlan {
+  dialogo: Dialogo<Idea>
+  clientes: Abono[]
+  clienteElegido: Abono | undefined
+  onListo: () => void
+}
+
+/** Antes de pasar una idea al Plan: para qué cliente es y para cuándo (si se sabe). */
+function AlPlan(props: PropsAlPlan) {
+  return <FormularioAlPlan key={props.dialogo.clave} {...props} />
+}
+
+function FormularioAlPlan({ dialogo, clientes, clienteElegido, onListo }: PropsAlPlan) {
+  const idea = dialogo.valor
+  // El cliente más probable: el de la idea, el que está filtrado, o el único de ese rubro.
+  const deEseRubro = idea ? clientes.filter((c) => c.rubro === idea.rubro) : []
+  const sugerido = idea?.abonoId ?? clienteElegido?.id ?? (deEseRubro.length === 1 ? deEseRubro[0].id : '')
+  const [abonoId, setAbonoId] = useState(sugerido)
+  const [fecha, setFecha] = useState(aInputFecha(null))
+
+  return (
+    <FormModal
+      open={dialogo.abierto}
+      onClose={dialogo.cerrar}
+      titulo="Pasar al plan"
+      descripcion={idea ? `"${idea.titulo}" entra al Plan de videos en la etapa Guion.` : undefined}
+      etiquetaGuardar="Pasar al plan"
+      onSubmit={async () => {
+        if (!idea) return
+        await pasarIdeaAlPlan(idea, abonoId === '' ? null : abonoId, desdeInputFecha(fecha))
+        onListo()
+      }}
+    >
+      <Campo etiqueta="Para qué cliente">
+        {(id) => (
+          <Select id={id} value={abonoId} onChange={(e) => setAbonoId(e.target.value)}>
+            <option value="">Sin cliente</option>
+            {clientes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombreCliente}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Campo>
+      <Campo etiqueta="Para cuándo tiene que estar publicado" opcional>
+        {(id) => <Input id={id} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />}
+      </Campo>
+    </FormModal>
+  )
+}

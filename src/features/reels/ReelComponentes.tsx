@@ -1,10 +1,11 @@
 import { motion } from 'framer-motion'
-import { Clapperboard, ExternalLink, Pencil, Play, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Clapperboard, ExternalLink, Eye, EyeOff, Pencil, Play, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { Abono, CategoriaReel, Colaboracion, Reel } from '../../domain/types'
 import { abrirEnPestana } from '../../lib/clipboard'
+import { cn } from '../../lib/cn'
 import { paletaPorTexto } from '../../lib/colors'
-import { urlEmbebidaReel } from '../../lib/instagram'
+import { urlEmbebidaReel, urlVistaPreviaReel } from '../../lib/instagram'
 import { guardarReel } from '../../services/simples'
 import { Button } from '../../ui/Button'
 import { Campo, Input, Segmentado, Select, Textarea } from '../../ui/Fields'
@@ -12,6 +13,28 @@ import { FormModal } from '../../ui/FormModal'
 import { Menu } from '../../ui/Menu'
 import { Modal } from '../../ui/Modal'
 import type { Dialogo } from '../../ui/useDialogo'
+
+const CLAVE_VISTA_PREVIA = 'reels:vista-previa'
+
+/** Si se muestra la vista previa real de los reels (se recuerda en este dispositivo; arranca prendida). */
+export function useVistaPrevia(): [boolean, (valor: boolean) => void] {
+  const [valor, setValor] = useState(() => {
+    try {
+      return localStorage.getItem(CLAVE_VISTA_PREVIA) !== 'no'
+    } catch {
+      return true
+    }
+  })
+  const cambiar = (nuevo: boolean) => {
+    setValor(nuevo)
+    try {
+      localStorage.setItem(CLAVE_VISTA_PREVIA, nuevo ? 'si' : 'no')
+    } catch {
+      // Sin almacenamiento (modo privado): queda solo para esta visita.
+    }
+  }
+  return [valor, cambiar]
+}
 
 export const etiquetaCategoria: Record<CategoriaReel, string> = { ejemplo: 'Ejemplo', colaboracion: 'Colaboración', abono: 'Cliente fijo' }
 
@@ -24,10 +47,65 @@ interface PropsPortada {
   onReproducir: () => void
   onEditar: () => void
   onBorrar: () => void
+  /** Marca o desmarca el reel como visto (si no se pasa, no se ofrece). */
+  onVisto?: (visto: boolean) => void
+  /** Muestra el cuadro real del video (el reproductor de Instagram en chiquito) en vez del degradado. */
+  vistaPrevia?: boolean
 }
 
-/** Portada vertical con un degradado propio de cada reel (Instagram no deja leer la miniatura real sin token). */
-export function PortadaReel({ reel, cliente, colorCliente, onReproducir, onEditar, onBorrar }: PropsPortada) {
+// Cómo se arma el reproductor embebido de Instagram cuando mide 340 px de ancho:
+// arriba un encabezado de 54 px y debajo el cuadro del video, de 4:5.
+const ANCHO_EMBEBIDO = 340
+const ENCABEZADO_EMBEBIDO = 54
+const ALTO_CUADRO = ANCHO_EMBEBIDO * 1.25
+
+/**
+ * El cuadro del video tal cual lo muestra Instagram, recortado y escalado para
+ * llenar la portada. No reproduce ni recibe clics: solo sirve para reconocer el
+ * video; al tocar la tarjeta se abre el reproductor grande.
+ */
+function VistaPreviaReel({ url, titulo }: { url: string; titulo: string }) {
+  const caja = useRef<HTMLDivElement>(null)
+  const [medida, setMedida] = useState<{ ancho: number; alto: number } | null>(null)
+
+  useEffect(() => {
+    const el = caja.current
+    if (!el) return
+    const observar = new ResizeObserver(([entrada]) => setMedida({ ancho: entrada.contentRect.width, alto: entrada.contentRect.height }))
+    observar.observe(el)
+    return () => observar.disconnect()
+  }, [])
+
+  // Escala para que el cuadro del video cubra toda la portada (se recortan los costados, que son barras negras).
+  const escala = medida ? Math.max(medida.ancho / ANCHO_EMBEBIDO, medida.alto / ALTO_CUADRO) : 1
+  const x = medida ? (medida.ancho - ANCHO_EMBEBIDO * escala) / 2 : 0
+
+  return (
+    <div ref={caja} aria-hidden className="absolute inset-0 overflow-hidden bg-black">
+      {medida && (
+        <iframe
+          src={urlVistaPreviaReel(url)}
+          title={`Vista previa: ${titulo}`}
+          loading="lazy"
+          tabIndex={-1}
+          scrolling="no"
+          className="pointer-events-none absolute left-0 top-0 origin-top-left border-0"
+          style={{
+            width: ANCHO_EMBEBIDO,
+            height: ENCABEZADO_EMBEBIDO + ALTO_CUADRO + 40,
+            transform: `translate(${x}px, ${-ENCABEZADO_EMBEBIDO * escala}px) scale(${escala})`,
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/**
+ * Portada vertical de un reel: el cuadro real del video (con `vistaPrevia`) o un
+ * degradado propio de cada reel.
+ */
+export function PortadaReel({ reel, cliente, colorCliente, onReproducir, onEditar, onBorrar, onVisto, vistaPrevia }: PropsPortada) {
   const [a, b] = paletaPorTexto(reel.id)
 
   return (
@@ -40,19 +118,37 @@ export function PortadaReel({ reel, cliente, colorCliente, onReproducir, onEdita
       whileHover={{ y: -5 }}
       whileTap={{ scale: 0.98 }}
       transition={{ type: 'spring', stiffness: 380, damping: 26 }}
-      className="group relative aspect-[3/4] cursor-pointer overflow-hidden rounded-3xl shadow-soft transition-shadow hover:shadow-lift"
+      className={cn('group relative aspect-[3/4] cursor-pointer overflow-hidden rounded-3xl shadow-soft transition-[box-shadow,filter] hover:shadow-lift', reel.visto && 'saturate-[0.55] hover:saturate-100')}
       style={{ backgroundImage: `linear-gradient(160deg, ${a}, ${b})` }}
     >
-      <div className="absolute -left-10 -top-10 size-44 rounded-full bg-white/20 blur-2xl" />
-      <div className="absolute -bottom-12 -right-10 size-52 rounded-full bg-black/15 blur-2xl" />
-      <Clapperboard className="absolute -right-6 top-1/3 size-40 rotate-12 text-white/10" />
+      {vistaPrevia ? (
+        <>
+          <VistaPreviaReel url={reel.urlInstagram} titulo={reel.descripcion} />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/45 to-transparent" />
+        </>
+      ) : (
+        <>
+          <div className="absolute -left-10 -top-10 size-44 rounded-full bg-white/20 blur-2xl" />
+          <div className="absolute -bottom-12 -right-10 size-52 rounded-full bg-black/15 blur-2xl" />
+          <Clapperboard className="absolute -right-6 top-1/3 size-40 rotate-12 text-white/10" />
+        </>
+      )}
 
       <div className="absolute inset-x-3 top-3 z-10 flex items-start justify-between">
-        <span className="rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-md">{etiquetaCategoria[reel.categoria]}</span>
+        <span className="flex flex-wrap gap-1">
+          <span className="rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-md">{etiquetaCategoria[reel.categoria]}</span>
+          {reel.visto && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-1 text-[11px] font-bold text-emerald-700">
+              <Check className="size-3" strokeWidth={3} />
+              Visto
+            </span>
+          )}
+        </span>
         <div onClick={(e) => e.stopPropagation()}>
           <Menu
             claseBoton="size-8 bg-black/25 text-white backdrop-blur-md hover:bg-black/40 hover:text-white"
             items={[
+              { etiqueta: reel.visto ? 'Marcar como no visto' : 'Marcar como visto', icono: reel.visto ? <EyeOff /> : <Eye />, oculto: !onVisto, onClick: () => onVisto?.(!reel.visto) },
               { etiqueta: 'Abrir en Instagram', icono: <ExternalLink />, onClick: () => abrirEnPestana(reel.urlInstagram) },
               { etiqueta: 'Editar', icono: <Pencil />, onClick: onEditar },
               { etiqueta: 'Eliminar', icono: <Trash2 />, peligro: true, onClick: onBorrar },
@@ -61,8 +157,8 @@ export function PortadaReel({ reel, cliente, colorCliente, onReproducir, onEdita
         </div>
       </div>
 
-      {/* Solo decora: no tapa los tres puntitos ni intercepta clics (la tarjeta entera ya reproduce). */}
-      <div className="pointer-events-none absolute inset-0 grid place-items-center">
+      {/* Solo decora: no tapa los tres puntitos ni intercepta clics (la tarjeta entera ya reproduce). Con vista previa no hace falta: Instagram trae el suyo. */}
+      <div className={cn('pointer-events-none absolute inset-0 grid place-items-center', vistaPrevia && 'hidden')}>
         <motion.div
           className="grid size-16 place-items-center rounded-full bg-white/25 text-white shadow-lg backdrop-blur-md ring-1 ring-white/40 transition-transform duration-300 group-hover:scale-110"
           whileHover={{ scale: 1.15 }}
@@ -71,7 +167,7 @@ export function PortadaReel({ reel, cliente, colorCliente, onReproducir, onEdita
         </motion.div>
       </div>
 
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 pt-14">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/40 to-transparent p-4 pt-14">
         <p className="line-clamp-3 text-sm font-bold leading-snug text-white">{reel.descripcion || 'Reel sin descripción'}</p>
         {cliente && (
           <p className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-white/80">

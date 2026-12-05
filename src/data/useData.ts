@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import type { Abono, Colaboracion, Consulta, CuentaInstagram, EventoCalendario, Nota, Propuesta, ReglaTarea, Reel, Tarea } from '../domain/types'
+import type { Abono, Colaboracion, Consulta, CuentaInstagram, EventoCalendario, Idea, Nota, Propuesta, ReglaTarea, Reel, Tarea, VideoPlan } from '../domain/types'
 import { backend, type Doc } from './backend'
 import {
   aAbono,
@@ -7,9 +7,11 @@ import {
   aConsulta,
   aCuenta,
   aEvento,
+  aIdea,
   aNota,
   aPropuesta,
   aReel,
+  aVideo,
   aRegla,
   aTarea,
   COLECCION,
@@ -110,3 +112,6 @@ export const useCuentas = () => useColeccion<CuentaInstagram>(COLECCION.cuentas,
 export const usePropuestas = () => useColeccion<Propuesta>(COLECCION.propuestas, aPropuesta)
 export const useNotas = () => useColeccion<Nota>(COLECCION.notas, aNota, ordenNotas)
 export const useConsultas = () => useColeccion<Consulta>(COLECCION.consultas, aConsulta, ordenConsultas)
+export const useVideos = () => useColeccion<VideoPlan>(COLECCION.videosPlan, aVideo)
+export const useIdeas = () => useColeccion<Idea>(COLECCION.ideas, aIdea)
+

@@ -18,7 +18,7 @@ const consulta = (estado: Consulta['estado']): Consulta => ({
   id: 'c', nombre: 'Ana', negocio: '', sector: 'Bar', intereses: [], contacto: 'ana@bar.com', mensaje: '', idioma: 'es', estado, creadaEn: hoy,
 })
 const abono = (p: Partial<Abono> = {}): Abono => ({
-  id: 'a1', nombreCliente: 'Estética Aura', instagramCliente: '', descripcion: '', montoMensual: 90000, diaCobro: 28, desde: new Date(2026, 8, 1), activo: true, mesesPagados: [], color: null, ...p,
+  id: 'a1', nombreCliente: 'Estética Aura', instagramCliente: '', descripcion: '', montoMensual: 90000, diaCobro: 28, desde: new Date(2026, 8, 1), activo: true, mesesPagados: [], color: null, rubro: null, ...p,
 })
 
 describe('aviso diario al teléfono: lo que pasa ese mismo día', () => {

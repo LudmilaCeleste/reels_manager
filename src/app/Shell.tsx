@@ -23,6 +23,8 @@ const ConsultasPage = lazy(() => import('../features/consultas/ConsultasPage').t
 const CuentaPage = lazy(() => import('../features/cuenta/CuentaPage').then((m) => ({ default: m.CuentaPage })))
 const CuentasPage = lazy(() => import('../features/cuentas/CuentasPage').then((m) => ({ default: m.CuentasPage })))
 const GananciasPage = lazy(() => import('../features/ganancias/GananciasPage').then((m) => ({ default: m.GananciasPage })))
+const IdeasPage = lazy(() => import('../features/ideas/IdeasPage').then((m) => ({ default: m.IdeasPage })))
+const PlanPage = lazy(() => import('../features/plan/PlanPage').then((m) => ({ default: m.PlanPage })))
 const NotasPage = lazy(() => import('../features/notas/NotasPage').then((m) => ({ default: m.NotasPage })))
 const PropuestasPage = lazy(() => import('../features/propuestas/PropuestasPage').then((m) => ({ default: m.PropuestasPage })))
 const ReelsPage = lazy(() => import('../features/reels/ReelsPage').then((m) => ({ default: m.ReelsPage })))
@@ -123,6 +125,8 @@ export function Shell() {
             <motion.div key={location.pathname} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: 'easeOut' }}>
               <Suspense fallback={<ListaCargando />}>
                 <Routes location={location}>
+                  <Route path="/plan" element={<PlanPage />} />
+                  <Route path="/ideas" element={<IdeasPage />} />
                   <Route path="/reels" element={<ReelsPage />} />
                   <Route path="/colaboraciones" element={<ColaboracionesPage />} />
                   <Route path="/ganancias" element={<GananciasPage />} />
@@ -133,7 +137,7 @@ export function Shell() {
                   <Route path="/consultas" element={<ConsultasPage />} />
                   <Route path="/notas" element={<NotasPage />} />
                   <Route path="/cuenta" element={<CuentaPage />} />
-                  <Route path="*" element={<Navigate to="/reels" replace />} />
+                  <Route path="*" element={<Navigate to="/plan" replace />} />
                 </Routes>
               </Suspense>
             </motion.div>
@@ -253,7 +257,7 @@ function PestanaMovil({ item, cantidad }: { item: ItemNav; cantidad: number }) {
               <span className="absolute -right-2 -top-1.5 grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-4 text-white ring-2 ring-surface">{cantidad}</span>
             )}
           </span>
-          <span className="relative">{item.etiqueta}</span>
+          <span className="relative">{item.etiquetaCorta ?? item.etiqueta}</span>
         </span>
       )}
     </NavLink>

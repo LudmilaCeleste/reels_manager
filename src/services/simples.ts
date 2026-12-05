@@ -29,8 +29,14 @@ export async function guardarReel(datos: DatosReel, existente?: Reel): Promise<v
       categoria: datos.categoria,
       colaboracionId: esDeAbono ? null : datos.colaboracionId,
       abonoId: esDeAbono ? datos.abonoId : null,
+      visto: existente?.visto ?? false,
     }),
   )
+}
+
+/** Marca un reel como visto (o lo desmarca), para ir organizando los de ejemplo. */
+export async function cambiarVistoReel(id: string, visto: boolean): Promise<void> {
+  await backend().update(COLECCION.reels, id, { visto })
 }
 
 export async function eliminarReel(id: string): Promise<void> {

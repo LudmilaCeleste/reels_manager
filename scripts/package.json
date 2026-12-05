@@ -4,7 +4,9 @@
   "type": "module",
   "description": "Programa que manda los avisos diarios al telefono (lo corre GitHub Actions). Sus dependencias van aparte para no pesar en la app.",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "firebase-admin": "^13.0.0",
-    "web-push": "^3.6.7"
+    "web-push": "^3.6.7",
+    "zod": "^4.6.7"
   }
 }

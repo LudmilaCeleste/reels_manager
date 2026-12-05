@@ -23,6 +23,8 @@ export interface Reel {
   colaboracionId: string | null
   /** El cliente fijo al que pertenece, si la categoría es `abono`. */
   abonoId: string | null
+  /** Para ir organizando los de ejemplo: ya se miró (o ya se usó como inspiración). */
+  visto: boolean
 }
 
 /** Qué clase de cosa es un evento del calendario (define su color). */
@@ -38,6 +40,9 @@ export interface EventoCalendario {
   tipo: TipoEvento | null
   abonoId: string | null
 }
+
+/** El rubro de un cliente, para filtrar ideas de videos. */
+export type Rubro = 'gastronomia' | 'tecnologia' | 'estetica' | 'hoteleria' | 'fitness' | 'moda' | 'otro'
 
 /** Colores a elegir para reconocer a cada abono (ver `coloresAbono`). */
 export type ColorAbono = 'celeste' | 'azul' | 'indigo' | 'violeta' | 'rosa' | 'rojo' | 'naranja' | 'amarillo' | 'lima' | 'verde' | 'gris'
@@ -57,6 +62,8 @@ export interface Abono {
   mesesPagados: string[]
   /** Color con el que se ve en el calendario; sin elegir, celeste. */
   color: ColorAbono | null
+  /** A qué se dedica el cliente: sirve para mostrarle ideas de videos que le van. */
+  rubro: Rubro | null
 }
 
 export type FrecuenciaTarea = 'semanal' | 'mensual'
@@ -146,3 +153,51 @@ export class ErrorDeValidacion extends Error {
     this.name = 'ErrorDeValidacion'
   }
 }
+
+/** Por dónde va un video del plan, en orden. */
+export type EtapaVideo = 'idea' | 'guion' | 'grabar' | 'editar' | 'publicar' | 'publicado'
+
+/** Un video en el plan de producción: va pasando de etapa hasta publicarse. */
+export interface VideoPlan {
+  id: string
+  titulo: string
+  /** El cliente fijo (abono) al que es, si es de uno. */
+  abonoId: string | null
+  /** Nombre del cliente cuando no es un abono (o vacío). */
+  cliente: string
+  etapa: EtapaVideo
+  /** Para cuándo tiene que estar publicado. */
+  fechaPublicacion: Date | null
+  notas: string
+  /** La idea de la que salió, si salió de Ideas. */
+  ideaId: string | null
+  creadoEn: Date
+  actualizadoEn: Date
+}
+
+export type TipoIdea = 'gracioso' | 'marketing' | 'tendencia' | 'educativo'
+
+/** nueva: sin mirar · guardada: me gusta para más adelante · en_plan: ya está en el Plan · descartada: no sirve. */
+export type EstadoIdea = 'nueva' | 'guardada' | 'en_plan' | 'descartada'
+
+/** Una idea de video: del banco que viene con la app, o generada por la IA para un cliente. */
+export interface Idea {
+  id: string
+  titulo: string
+  rubro: Rubro
+  tipo: TipoIdea
+  /** El formato del video: "POV", "Antes y después", "Detrás de cámaras"... */
+  formato: string
+  /** Lo que se dice o se ve en los primeros segundos para que no pasen de largo. */
+  gancho: string
+  /** Cómo grabarla, paso a paso. */
+  pasos: string[]
+  /** Qué tipo de audio le queda (opcional). */
+  audio: string
+  /** Si es una idea pensada para un cliente puntual (las de la IA). */
+  abonoId: string | null
+  origen: 'banco' | 'ia'
+  estado: EstadoIdea
+  creadaEn: Date
+}
+

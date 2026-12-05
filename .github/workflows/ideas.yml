@@ -1,0 +1,44 @@
+name: Ideas con IA
+
+# Los lunes y jueves temprano le pide a Claude ideas nuevas de videos para cada
+# cliente fijo activo que tenga rubro, y las deja en la seccion Ideas de la app.
+# Tambien se puede correr a mano desde la pestana Actions ("Run workflow").
+#
+# Necesita dos secretos en GitHub (Settings > Secrets and variables > Actions):
+#   FIREBASE_SERVICE_ACCOUNT  el JSON de la clave de servicio de Firebase (el mismo de los avisos)
+#   ANTHROPIC_API_KEY         la clave de la API de Anthropic (console.anthropic.com)
+# Si falta alguno, el trabajo se salta solo (no falla ni manda mails de error).
+on:
+  schedule:
+    # 05:00 UTC = 06:00 en España (07:00 en verano) y 02:00 en Argentina.
+    - cron: "0 5 * * 1,4"
+  workflow_dispatch:
+
+jobs:
+  ideas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TIENE_CLAVES: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' && secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - name: Avisar si faltan los secretos
+        if: env.TIENE_CLAVES != 'true'
+        run: echo "::warning::Falta el secreto ANTHROPIC_API_KEY (o FIREBASE_SERVICE_ACCOUNT). No se generan ideas con IA hasta cargarlo."
+      - uses: actions/checkout@v4
+        if: env.TIENE_CLAVES == 'true'
+      - uses: actions/setup-node@v4
+        if: env.TIENE_CLAVES == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar
+        if: env.TIENE_CLAVES == 'true'
+        run: |
+          npm ci
+          npm ci --prefix scripts
+      - name: Generar ideas
+        if: env.TIENE_CLAVES == 'true'
+        run: npx tsx scripts/generar-ideas.ts
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

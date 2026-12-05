@@ -1,9 +1,10 @@
 import { AnimatePresence } from 'framer-motion'
-import { Clapperboard } from 'lucide-react'
+import { Clapperboard, Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { useAbonos, useColaboraciones, useReels } from '../../data/useData'
 import type { Abono, CategoriaReel, Reel } from '../../domain/types'
-import { eliminarReel } from '../../services/simples'
+import { cn } from '../../lib/cn'
+import { cambiarVistoReel, eliminarReel } from '../../services/simples'
 import { Button } from '../../ui/Button'
 import { useConfirmar } from '../../ui/Confirm'
 import { colorDeAbono } from '../../ui/estilosEvento'
@@ -11,9 +12,10 @@ import { EmptyState, ItemAnimado, ListaCargando, PageHeader, PrimaryAction } fro
 import { Tabs } from '../../ui/Tabs'
 import { useToast } from '../../ui/Toast'
 import { useDialogo } from '../../ui/useDialogo'
-import { FormularioReel, PortadaReel, ReproductorReel, type ValorReel } from './ReelComponentes'
+import { FormularioReel, PortadaReel, ReproductorReel, useVistaPrevia, type ValorReel } from './ReelComponentes'
 
 type Filtro = 'todos' | CategoriaReel
+type FiltroVisto = 'todos' | 'sin-ver' | 'vistos'
 
 const cuadricula = 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5'
 
@@ -27,13 +29,16 @@ export function ReelsPage() {
   const { datos: colaboraciones } = useColaboraciones()
   const { datos: abonos } = useAbonos()
   const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [visto, setVisto] = useState<FiltroVisto>('todos')
+  const [vistaPrevia, setVistaPrevia] = useVistaPrevia()
   const [reproduciendo, setReproduciendo] = useState<Reel | null>(null)
   const dialogo = useDialogo<ValorReel>()
   const confirmar = useConfirmar()
   const toast = useToast()
 
   const reels = datos ?? []
-  const visibles = reels.filter((r) => filtro === 'todos' || r.categoria === filtro)
+  const deCategoria = reels.filter((r) => filtro === 'todos' || r.categoria === filtro)
+  const visibles = deCategoria.filter((r) => visto === 'todos' || (visto === 'vistos' ? r.visto : !r.visto))
   const abonoDe = (r: Reel) => abonos?.find((a) => a.id === r.abonoId)
   const clienteDe = (r: Reel) => (r.categoria === 'abono' ? abonoDe(r)?.nombreCliente : colaboraciones?.find((c) => c.id === r.colaboracionId)?.nombreCliente)
   const colorDe = (r: Reel) => {
@@ -50,7 +55,7 @@ export function ReelsPage() {
 
   const portada = (r: Reel, i: number) => (
     <ItemAnimado key={r.id} indice={i}>
-      <PortadaReel reel={r} cliente={clienteDe(r)} colorCliente={colorDe(r)} onReproducir={() => setReproduciendo(r)} onEditar={() => dialogo.abrir({ existente: r })} onBorrar={() => void borrar(r)} />
+      <PortadaReel reel={r} cliente={clienteDe(r)} colorCliente={colorDe(r)} onReproducir={() => setReproduciendo(r)} onEditar={() => dialogo.abrir({ existente: r })} onBorrar={() => void borrar(r)} onVisto={(v) => void cambiarVistoReel(r.id, v)} vistaPrevia={vistaPrevia} />
     </ItemAnimado>
   )
 
@@ -65,7 +70,7 @@ export function ReelsPage() {
 
       {reels.length > 0 && (
         <Tabs
-          className="mb-6"
+          className="mb-3"
           valor={filtro}
           onChange={setFiltro}
           pestanas={[
@@ -75,6 +80,37 @@ export function ReelsPage() {
             { valor: 'abono', etiqueta: 'Clientes fijos', cantidad: reels.filter((r) => r.categoria === 'abono').length },
           ]}
         />
+      )}
+
+      {reels.length > 0 && (
+        <div className="mb-6 flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por visto">
+          {(
+            [
+              ['todos', 'Todos', deCategoria.length],
+              ['sin-ver', 'Sin ver', deCategoria.filter((r) => !r.visto).length],
+              ['vistos', 'Vistos', deCategoria.filter((r) => r.visto).length],
+            ] as const
+          ).map(([valor, etiqueta, cantidad]) => (
+            <button
+              key={valor}
+              type="button"
+              aria-pressed={visto === valor}
+              onClick={() => setVisto(valor)}
+              className={cn('rounded-full px-3 py-1.5 text-xs font-bold transition-colors', visto === valor ? 'bg-brand-600 text-white' : 'bg-ink/6 text-muted hover:text-ink')}
+            >
+              {etiqueta} <span className="opacity-70">{cantidad}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-pressed={vistaPrevia}
+            onClick={() => setVistaPrevia(!vistaPrevia)}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-ink/6 px-3 py-1.5 text-xs font-bold text-muted transition-colors hover:text-ink"
+          >
+            {vistaPrevia ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+            Vista previa: {vistaPrevia ? 'sí' : 'no'}
+          </button>
+        </div>
       )}
 
       {cargando ? (

@@ -43,3 +43,14 @@ export function urlEmbebidaReel(url: string): string {
   if (!limpia.endsWith('/')) limpia += '/'
   return `${limpia}embed/captioned/`
 }
+
+/**
+ * El reproductor embebido de Instagram sin texto abajo: se usa en chiquito, de
+ * portada, para ver qué video es sin tener que abrirlo.
+ */
+export function urlVistaPreviaReel(url: string): string {
+  let limpia = url.trim().split('?')[0]
+  if (!limpia.endsWith('/')) limpia += '/'
+  return `${limpia}embed/`
+}
+

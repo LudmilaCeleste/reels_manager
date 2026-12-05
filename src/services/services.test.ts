@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { backend, setBackend } from '../data/backend'
-import { aEvento, aRegla, aTarea, COLECCION } from '../data/mappers'
+import { aAbono, aEvento, aIdea, aReel, aRegla, aTarea, aVideo, COLECCION } from '../data/mappers'
+import { bancoDeIdeas } from '../domain/bancoIdeas'
 import { MemoryBackend } from '../data/memoryBackend'
 import { idTareaGenerada } from '../domain/tareas'
 import { ErrorDeValidacion, type CuentaInstagram, type ReglaTarea } from '../domain/types'
 import { eliminarColaboracion, guardarColaboracion } from './colaboraciones'
 import { guardarEvento } from './calendario'
 import { guardarCuenta } from './cuentas'
+import { guardarAbono } from './abonos'
+import { cambiarEstadoIdea, pasarIdeaAlPlan, sembrarBancoDeIdeas } from './ideas'
+import { eliminarPublicados, guardarVideo, moverVideo } from './plan'
+import { cambiarVistoReel, guardarReel } from './simples'
 import { cambiarHechaTarea, eliminarTareasHechas, generarTareasRecurrentes, guardarRegla, guardarTarea } from './tareas'
 
 const tareas = async () => (await backend().getAll(COLECCION.tareas)).map(aTarea)
@@ -330,6 +335,72 @@ describe('reglas anteriores a los días de la semana', () => {
     await sembrarReglaVieja([])
     await generarTareasRecurrentes(miercoles)
     expect((await tareas()).map((t) => t.titulo).sort()).toEqual(['Videos Wiccao (1/3)', 'Videos Wiccao (2/3)', 'Videos Wiccao (3/3)'])
+  })
+})
+
+describe('plan de videos', () => {
+  const videos = async () => (await backend().getAll(COLECCION.videosPlan)).map(aVideo)
+  const base = { titulo: ' Video Wiccao ', abonoId: 'wiccao', cliente: 'se ignora', etapa: 'idea' as const, fechaPublicacion: new Date(2026, 11, 12, 15), notas: '' }
+
+  it('guarda el video limpio: sin hora en la fecha y sin cliente suelto si es de un abono', async () => {
+    await guardarVideo(base)
+    const [v] = await videos()
+    expect(v).toMatchObject({ titulo: 'Video Wiccao', abonoId: 'wiccao', cliente: '', etapa: 'idea' })
+    expect(v.fechaPublicacion).toEqual(new Date(2026, 11, 12))
+  })
+
+  it('pide un título', async () => {
+    await expect(guardarVideo({ ...base, titulo: '  ' })).rejects.toBeInstanceOf(ErrorDeValidacion)
+  })
+
+  it('pasa de etapa y se pueden limpiar los publicados', async () => {
+    const v = await guardarVideo(base)
+    await moverVideo(v.id, 'publicado')
+    await guardarVideo({ ...base, titulo: 'Otro' })
+    expect((await videos()).find((x) => x.id === v.id)?.etapa).toBe('publicado')
+    await eliminarPublicados(await videos())
+    expect((await videos()).map((x) => x.titulo)).toEqual(['Otro'])
+  })
+})
+
+describe('ideas', () => {
+  const ideas = async () => (await backend().getAll(COLECCION.ideas)).map(aIdea)
+
+  it('el banco se carga una sola vez y no pisa lo que ya se marcó', async () => {
+    expect(await sembrarBancoDeIdeas()).toBe(bancoDeIdeas.length)
+    await cambiarEstadoIdea(bancoDeIdeas[0].id, 'guardada')
+    expect(await sembrarBancoDeIdeas()).toBe(0)
+    expect((await ideas()).find((i) => i.id === bancoDeIdeas[0].id)?.estado).toBe('guardada')
+  })
+
+  it('pasar una idea al plan crea el video en "Guion" con la idea en las notas', async () => {
+    await sembrarBancoDeIdeas()
+    const [idea] = await ideas()
+    const video = await pasarIdeaAlPlan(idea, 'wiccao')
+    expect(video).toMatchObject({ titulo: idea.titulo, abonoId: 'wiccao', etapa: 'guion', ideaId: idea.id })
+    expect(video.notas).toContain('Gancho:')
+    expect((await ideas()).find((i) => i.id === idea.id)?.estado).toBe('en_plan')
+  })
+})
+
+describe('reels vistos y rubro de los abonos', () => {
+  it('un reel se marca como visto y editarlo no lo desmarca', async () => {
+    await guardarReel({ urlInstagram: 'https://www.instagram.com/reel/ABC/', descripcion: 'x', categoria: 'ejemplo', colaboracionId: null, abonoId: null })
+    const [r] = (await backend().getAll(COLECCION.reels)).map(aReel)
+    expect(r.visto).toBe(false)
+    await cambiarVistoReel(r.id, true)
+    const [visto] = (await backend().getAll(COLECCION.reels)).map(aReel)
+    await guardarReel({ urlInstagram: visto.urlInstagram, descripcion: 'editado', categoria: 'ejemplo', colaboracionId: null, abonoId: null }, visto)
+    expect((await backend().getAll(COLECCION.reels)).map(aReel)[0]).toMatchObject({ visto: true, descripcion: 'editado' })
+  })
+
+  it('el abono guarda su rubro y lo conserva si no se manda', async () => {
+    const datos = { nombreCliente: 'Wiccao', instagramCliente: '', descripcion: '', montoMensual: 300, diaCobro: 5, desde: new Date(2026, 10, 1), color: null }
+    await guardarAbono({ ...datos, rubro: 'tecnologia' })
+    const [a] = (await backend().getAll(COLECCION.abonos)).map(aAbono)
+    expect(a.rubro).toBe('tecnologia')
+    await guardarAbono({ ...datos, montoMensual: 350 }, a)
+    expect((await backend().getAll(COLECCION.abonos)).map(aAbono)[0]).toMatchObject({ rubro: 'tecnologia', montoMensual: 350 })
   })
 })
 

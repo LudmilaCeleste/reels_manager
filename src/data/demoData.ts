@@ -37,19 +37,20 @@ export function crearBackendDemo(hoy: Date = new Date()): MemoryBackend {
     },
   ])
 
+  // Links públicos de la cuenta oficial de Instagram, para que la vista previa se vea en el modo demo.
   b.sembrar(COLECCION.reels, [
-    { id: 'r1', data: { urlInstagram: 'https://www.instagram.com/reel/DEMO0001/', descripcion: 'NFC de reseñas de Google en mesa: cómo funciona', categoria: 'ejemplo', colaboracionId: null } },
-    { id: 'r2', data: { urlInstagram: 'https://www.instagram.com/reel/DEMO0002/', descripcion: 'Tour del Hotel Mirador: spa y vistas', categoria: 'colaboracion', colaboracionId: 'c2' } },
-    { id: 'r3', data: { urlInstagram: 'https://www.instagram.com/reel/DEMO0003/', descripcion: 'Cocina abierta: el plato estrella de La Brasa', categoria: 'colaboracion', colaboracionId: 'c3' } },
-    { id: 'r4', data: { urlInstagram: 'https://www.instagram.com/reel/DEMO0004/', descripcion: 'Antes y después en barbería', categoria: 'ejemplo', colaboracionId: null } },
-    { id: 'r5', data: { urlInstagram: 'https://www.instagram.com/reel/DEMO0005/', descripcion: 'Pack carta en mesa: pedido sin esperar', categoria: 'ejemplo', colaboracionId: null } },
-    { id: 'r6', data: { urlInstagram: 'https://www.instagram.com/reel/DEMO0006/', descripcion: 'Promo de verano en Estética Aura', categoria: 'colaboracion', colaboracionId: 'c4' } },
-    { id: 'r7', data: { urlInstagram: 'https://www.instagram.com/reel/DEMO0007/', descripcion: 'Aftermovie de beach club con drone', categoria: 'ejemplo', colaboracionId: null } },
-    { id: 'r8', data: { urlInstagram: 'https://www.instagram.com/reel/DEMO0008/', descripcion: 'Plato del día: paella para dos', categoria: 'abono', colaboracionId: null, abonoId: 'a1' } },
-    { id: 'r9', data: { urlInstagram: 'https://www.instagram.com/reel/DEMO0009/', descripcion: 'Detrás de cámaras en la cocina', categoria: 'abono', colaboracionId: null, abonoId: 'a1' } },
-    { id: 'r10', data: { urlInstagram: 'https://www.instagram.com/reel/DEMO0010/', descripcion: 'Atardecer en la terraza del hotel', categoria: 'abono', colaboracionId: null, abonoId: 'a2' } },
-    { id: 'r11', data: { urlInstagram: 'https://www.instagram.com/reel/DEMO0011/', descripcion: 'Desayuno buffet: lo que no te podés perder', categoria: 'abono', colaboracionId: null, abonoId: 'a2' } },
-    { id: 'r12', data: { urlInstagram: 'https://www.instagram.com/reel/DEMO0012/', descripcion: 'Tratamiento facial paso a paso', categoria: 'abono', colaboracionId: null, abonoId: 'a3' } },
+    { id: 'r1', data: { urlInstagram: 'https://www.instagram.com/reel/DgdXP7MBPFz/', descripcion: 'NFC de reseñas de Google en mesa: cómo funciona', categoria: 'ejemplo', visto: true, colaboracionId: null } },
+    { id: 'r2', data: { urlInstagram: 'https://www.instagram.com/reel/Dgag9HNNvvJ/', descripcion: 'Tour del Hotel Mirador: spa y vistas', categoria: 'colaboracion', colaboracionId: 'c2' } },
+    { id: 'r3', data: { urlInstagram: 'https://www.instagram.com/reel/DgYNo9lBlfi/', descripcion: 'Cocina abierta: el plato estrella de La Brasa', categoria: 'colaboracion', colaboracionId: 'c3' } },
+    { id: 'r4', data: { urlInstagram: 'https://www.instagram.com/reel/DgLBIFYxY4O/', descripcion: 'Antes y después en barbería', categoria: 'ejemplo', colaboracionId: null } },
+    { id: 'r5', data: { urlInstagram: 'https://www.instagram.com/reel/DgF28H6PcXh/', descripcion: 'Pack carta en mesa: pedido sin esperar', categoria: 'ejemplo', colaboracionId: null } },
+    { id: 'r6', data: { urlInstagram: 'https://www.instagram.com/reel/Df7khkFoAZq/', descripcion: 'Promo de verano en Estética Aura', categoria: 'colaboracion', colaboracionId: 'c4' } },
+    { id: 'r7', data: { urlInstagram: 'https://www.instagram.com/reel/DgdXP7MBPFz/', descripcion: 'Aftermovie de beach club con drone', categoria: 'ejemplo', colaboracionId: null } },
+    { id: 'r8', data: { urlInstagram: 'https://www.instagram.com/reel/Dgag9HNNvvJ/', descripcion: 'Plato del día: paella para dos', categoria: 'abono', colaboracionId: null, abonoId: 'a1' } },
+    { id: 'r9', data: { urlInstagram: 'https://www.instagram.com/reel/DgYNo9lBlfi/', descripcion: 'Detrás de cámaras en la cocina', categoria: 'abono', colaboracionId: null, abonoId: 'a1' } },
+    { id: 'r10', data: { urlInstagram: 'https://www.instagram.com/reel/DgLBIFYxY4O/', descripcion: 'Atardecer en la terraza del hotel', categoria: 'abono', colaboracionId: null, abonoId: 'a2' } },
+    { id: 'r11', data: { urlInstagram: 'https://www.instagram.com/reel/DgF28H6PcXh/', descripcion: 'Desayuno buffet: lo que no te podés perder', categoria: 'abono', colaboracionId: null, abonoId: 'a2' } },
+    { id: 'r12', data: { urlInstagram: 'https://www.instagram.com/reel/Df7khkFoAZq/', descripcion: 'Tratamiento facial paso a paso', categoria: 'abono', colaboracionId: null, abonoId: 'a3' } },
   ])
 
   b.sembrar(COLECCION.abonos, [
@@ -63,6 +64,7 @@ export function crearBackendDemo(hoy: Date = new Date()): MemoryBackend {
         diaCobro: 5,
         desde: mes(-3),
         color: 'naranja',
+        rubro: 'gastronomia',
         activo: true,
         mesesPagados: [claveMes(mes(-3)), claveMes(mes(-2))],
       },
@@ -77,6 +79,7 @@ export function crearBackendDemo(hoy: Date = new Date()): MemoryBackend {
         diaCobro: 1,
         desde: mes(-4),
         color: 'indigo',
+        rubro: 'hoteleria',
         activo: true,
         mesesPagados: [mes(-4), mes(-3), mes(-2), mes(-1), mes(0)].map(claveMes),
       },
@@ -91,13 +94,18 @@ export function crearBackendDemo(hoy: Date = new Date()): MemoryBackend {
         diaCobro: 10,
         desde: mes(-2),
         color: 'verde',
+        rubro: 'estetica',
         activo: true,
         mesesPagados: [claveMes(mes(-2)), claveMes(mes(-1))],
       },
     },
     {
       id: 'a4',
-      data: { nombreCliente: 'Gimnasio Fuerza', instagramCliente: 'gym.fuerza', descripcion: 'Pausado hasta marzo', montoMensual: 140, diaCobro: 15, desde: mes(-6), activo: false, mesesPagados: [claveMes(mes(-6)), claveMes(mes(-5))] },
+      data: { nombreCliente: 'Gimnasio Fuerza', instagramCliente: 'gym.fuerza', descripcion: 'Pausado hasta marzo', montoMensual: 140, diaCobro: 15, desde: mes(-6), activo: false, rubro: 'fitness', mesesPagados: [claveMes(mes(-6)), claveMes(mes(-5))] },
+    },
+    {
+      id: 'a5',
+      data: { nombreCliente: 'TecnoPunto', instagramCliente: 'tecnopunto.store', descripcion: 'Tienda de móviles, accesorios y reparaciones', montoMensual: 250, diaCobro: 1, desde: mes(-1), activo: true, mesesPagados: [claveMes(mes(-1))], color: 'azul', rubro: 'tecnologia' },
     },
   ])
 
@@ -196,6 +204,34 @@ export function crearBackendDemo(hoy: Date = new Date()): MemoryBackend {
     { id: 'i6', data: { usuario: 'gym.fuerza', notas: '', vista: false, propuestaId: 'p5' } },
     { id: 'i7', data: { usuario: 'heladeria_dulce', notas: 'Temporada de verano', vista: false, propuestaId: null } },
     { id: 'i8', data: { usuario: 'floresteria.rosa', notas: '', vista: false, propuestaId: null } },
+  ])
+
+  b.sembrar(COLECCION.videosPlan, [
+    { id: 'v1', data: { titulo: 'Unboxing del móvil más pedido', abonoId: 'a5', cliente: '', etapa: 'grabar', fechaPublicacion: dia(0), notas: 'Planos cerca de la cámara y la pantalla', ideaId: null, creadoEn: hace(3000), actualizadoEn: hace(600) } },
+    { id: 'v2', data: { titulo: 'El plato estrella en 15 segundos', abonoId: 'a1', cliente: '', etapa: 'editar', fechaPublicacion: dia(1), notas: '', ideaId: null, creadoEn: hace(5000), actualizadoEn: hace(900) } },
+    { id: 'v3', data: { titulo: 'Tipos de clientes en una tienda de móviles', abonoId: 'a5', cliente: '', etapa: 'guion', fechaPublicacion: dia(3), notas: 'Mismo actor cambiando de ropa', ideaId: null, creadoEn: hace(4000), actualizadoEn: hace(800) } },
+    { id: 'v4', data: { titulo: 'Habitación con vistas en 10 segundos', abonoId: 'a2', cliente: '', etapa: 'publicar', fechaPublicacion: dia(-1), notas: '', ideaId: null, creadoEn: hace(9000), actualizadoEn: hace(2000) } },
+    { id: 'v5', data: { titulo: 'Antes y después del tratamiento facial', abonoId: 'a3', cliente: '', etapa: 'idea', fechaPublicacion: null, notas: '', ideaId: null, creadoEn: hace(1000), actualizadoEn: hace(1000) } },
+    { id: 'v6', data: { titulo: 'Menú del día', abonoId: 'a1', cliente: '', etapa: 'publicado', fechaPublicacion: dia(-3), notas: '', ideaId: null, creadoEn: hace(12000), actualizadoEn: hace(4000) } },
+  ])
+
+  b.sembrar(COLECCION.ideas, [
+    {
+      id: 'ia-demo-1',
+      data: {
+        titulo: 'El reparador responde: "¿esto tiene arreglo?"', rubro: 'tecnologia', tipo: 'gracioso', formato: 'Respuesta a comentarios',
+        gancho: 'Captura de un comentario: "Se me cayó en la sopa, ¿tiene arreglo?"', pasos: ['Mostrá el comentario', 'El técnico abre el móvil con cara seria', 'Final: funcionando y "traelo antes de tirarlo"'],
+        audio: 'Audio de suspense', abonoId: 'a5', origen: 'ia', estado: 'nueva', creadaEn: hace(300),
+      },
+    },
+    {
+      id: 'ia-demo-2',
+      data: {
+        titulo: 'La brasa en cámara lenta', rubro: 'gastronomia', tipo: 'tendencia', formato: 'ASMR + cámara lenta',
+        gancho: 'El chisporroteo de la carne al tocar la parrilla', pasos: ['Grabá en cámara lenta el momento de poner la carne', 'Primer plano del corte', 'Cierre con el plato y el horario de la noche'],
+        audio: 'Solo el sonido real', abonoId: 'a1', origen: 'ia', estado: 'nueva', creadaEn: hace(200),
+      },
+    },
   ])
 
   b.sembrar(COLECCION.notas, [

@@ -158,3 +158,37 @@ Al abrir la app se crean las que toquen. Al editar una regla, lo pendiente de la
 regla nueva (lo ya hecho no se toca). Las reglas viejas del tipo "3 por semana, avisar lunes, miércoles y
 viernes" se pasan solas a este formato la primera vez que se abre la app.
 
+## Plan de videos
+
+Para organizarse con varios clientes: cada video es una tarjeta que pasa por las etapas **Idea → Guion →
+Grabar → Editar → Publicar → Publicado** (con un botón en la tarjeta para pasar a la siguiente). Se filtra
+por cliente, cada uno con el color de su abono. Arriba, **"¿Qué hago ahora?"** muestra los 3 videos que
+conviene encarar primero: los atrasados y los de hoy, después los que vencen antes, y entre los de la misma
+fecha, el que está más cerca de terminarse. Datos en la colección `videos_plan`.
+
+## Ideas para videos
+
+Ideas graciosas, de marketing, de tendencia y educativas, cada una con su **gancho**, **cómo grabarla** y
+qué audio le queda. Se filtran para los clientes con los que se trabaja según el **rubro** de su abono
+(Colaboraciones → Mensuales → Editar → Rubro). Se pueden guardar (⭐), descartar, o **pasar al Plan** con un
+toque (entran en la etapa Guion, con la idea en las notas). Datos en la colección `ideas`.
+
+- **Banco de ideas**: vienen con la app (`src/domain/bancoIdeas.ts`), por rubro. Se cargan solas la primera
+  vez; para sumar más, agregarlas ahí y subir `VERSION_BANCO_IDEAS` (no se pisa lo que ya se marcó).
+- **Ideas con IA**: los lunes y jueves, [`.github/workflows/ideas.yml`](.github/workflows/ideas.yml)
+  corre [`scripts/generar-ideas.ts`](scripts/generar-ideas.ts), que le pide a Claude (`claude-opus-5-5`)
+  ideas nuevas para cada cliente activo con rubro, sin repetir las que ya tiene y teniendo en cuenta las que
+  se guardaron o descartaron. Si un cliente ya tiene 12 ideas de la IA sin revisar, no se le piden más. Usa
+  respaldo automático de modelo si el pedido es rechazado (`fallbacks: "default"`). Necesita el secreto
+  `ANTHROPIC_API_KEY` en GitHub (se crea en console.anthropic.com → API Keys); sin él, el trabajo se salta.
+  Para negocios de vapeo, las ideas no muestran consumo ni promocionan el vapeo (está muy restringido en
+  España y en Instagram).
+
+## Reels
+
+- Los reels se pueden **marcar como vistos** (tres puntitos → "Marcar como visto") y filtrar por
+  "Sin ver / Vistos".
+- **Vista previa**: la portada muestra el cuadro real del video (el reproductor embebido de Instagram en
+  chiquito, recortado y sin interacción). Se puede apagar con "Vista previa: sí/no" (se recuerda en cada
+  dispositivo). Si un link no es de un reel público, la portada queda vacía.
+

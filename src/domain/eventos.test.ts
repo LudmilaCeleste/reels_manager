@@ -87,6 +87,7 @@ describe('cobros de abonos en el calendario', () => {
     activo: true,
     mesesPagados: [],
     color: null,
+    rubro: null,
     ...p,
   })
 

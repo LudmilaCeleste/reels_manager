@@ -2,7 +2,7 @@ import { Clapperboard, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useAbonos, useColaboraciones, useReels } from '../../data/useData'
 import type { Abono, Reel } from '../../domain/types'
-import { eliminarReel } from '../../services/simples'
+import { cambiarVistoReel, eliminarReel } from '../../services/simples'
 import { Button } from '../../ui/Button'
 import { useConfirmar } from '../../ui/Confirm'
 import { colorDeAbono } from '../../ui/estilosEvento'
@@ -10,7 +10,7 @@ import { Modal } from '../../ui/Modal'
 import { ItemAnimado } from '../../ui/Pieces'
 import { useToast } from '../../ui/Toast'
 import { useDialogo } from '../../ui/useDialogo'
-import { FormularioReel, PortadaReel, ReproductorReel, type ValorReel } from '../reels/ReelComponentes'
+import { FormularioReel, PortadaReel, ReproductorReel, useVistaPrevia, type ValorReel } from '../reels/ReelComponentes'
 
 interface Props {
   abono: Abono | undefined
@@ -23,6 +23,7 @@ export function VideosDeAbono({ abono, onClose }: Props) {
   const { datos: colaboraciones } = useColaboraciones()
   const { datos: abonos } = useAbonos()
   const [reproduciendo, setReproduciendo] = useState<Reel | null>(null)
+  const [vistaPrevia] = useVistaPrevia()
   const dialogo = useDialogo<ValorReel>()
   const confirmar = useConfirmar()
   const toast = useToast()
@@ -72,6 +73,8 @@ export function VideosDeAbono({ abono, onClose }: Props) {
                     onReproducir={() => setReproduciendo(r)}
                     onEditar={() => dialogo.abrir({ existente: r })}
                     onBorrar={() => void borrar(r)}
+                    onVisto={(v) => void cambiarVistoReel(r.id, v)}
+                    vistaPrevia={vistaPrevia}
                   />
                 </ItemAnimado>
               ))}

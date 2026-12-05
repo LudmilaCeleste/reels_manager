@@ -7,17 +7,26 @@ import type {
   CuentaInstagram,
   EstadoColaboracion,
   EstadoConsulta,
+  EstadoIdea,
+  EtapaVideo,
   EventoCalendario,
+  Idea,
   FrecuenciaTarea,
   Nota,
   Propuesta,
   ReglaTarea,
   Reel,
+  Rubro,
   Tarea,
   TipoEvento,
+  TipoIdea,
+  VideoPlan,
 } from '../domain/types'
 import { coloresAbono } from '../domain/colores'
 import { tiposEvento } from '../domain/eventos'
+import { tiposIdea } from '../domain/ideas'
+import { etapas } from '../domain/plan'
+import { rubros } from '../domain/rubros'
 import type { Datos, Doc } from './backend'
 
 /** Nombres de las colecciones de Firestore (los mismos que usa la app de escritorio). */
@@ -33,6 +42,9 @@ export const COLECCION = {
   notas: 'notas',
   consultas: 'consultas',
   suscripcionesPush: 'suscripciones_push',
+  videosPlan: 'videos_plan',
+  ideas: 'ideas',
+  config: 'config',
 } as const
 
 const texto = (v: unknown, def = ''): string => (typeof v === 'string' ? v : def)
@@ -50,6 +62,7 @@ export const aReel = ({ id, data: d }: Doc): Reel => ({
   categoria: elegir<CategoriaReel>(d.categoria, ['ejemplo', 'colaboracion', 'abono'], 'ejemplo'),
   colaboracionId: textoONulo(d.colaboracionId),
   abonoId: textoONulo(d.abonoId),
+  visto: booleano(d.visto),
 })
 export const deReel = (r: Omit<Reel, 'id'>): Datos => ({ ...r })
 
@@ -89,6 +102,7 @@ export const aAbono = ({ id, data: d }: Doc): Abono => ({
   activo: booleano(d.activo, true),
   mesesPagados: lista(d.mesesPagados).filter((m): m is string => typeof m === 'string'),
   color: coloresAbono.some((c) => c.clave === d.color) ? (d.color as ColorAbono) : null,
+  rubro: rubros.includes(d.rubro as Rubro) ? (d.rubro as Rubro) : null,
 })
 export const deAbono = (a: Omit<Abono, 'id'>): Datos => ({ ...a })
 
@@ -167,3 +181,34 @@ export const aConsulta = ({ id, data: d }: Doc): Consulta => ({
   estado: elegir<EstadoConsulta>(d.estado, ['nueva', 'respondida', 'descartada'], 'nueva'),
   creadaEn: fecha(d.creadaEn) ?? new Date(),
 })
+
+export const aVideo = ({ id, data: d }: Doc): VideoPlan => ({
+  id,
+  titulo: texto(d.titulo),
+  abonoId: textoONulo(d.abonoId),
+  cliente: texto(d.cliente),
+  etapa: elegir<EtapaVideo>(d.etapa, etapas, 'idea'),
+  fechaPublicacion: fecha(d.fechaPublicacion),
+  notas: texto(d.notas),
+  ideaId: textoONulo(d.ideaId),
+  creadoEn: fecha(d.creadoEn) ?? new Date(0),
+  actualizadoEn: fecha(d.actualizadoEn) ?? fecha(d.creadoEn) ?? new Date(0),
+})
+export const deVideo = (v: Omit<VideoPlan, 'id'>): Datos => ({ ...v })
+
+export const aIdea = ({ id, data: d }: Doc): Idea => ({
+  id,
+  titulo: texto(d.titulo),
+  rubro: elegir<Rubro>(d.rubro, rubros, 'otro'),
+  tipo: elegir<TipoIdea>(d.tipo, tiposIdea, 'marketing'),
+  formato: texto(d.formato),
+  gancho: texto(d.gancho),
+  pasos: lista(d.pasos).filter((p): p is string => typeof p === 'string'),
+  audio: texto(d.audio),
+  abonoId: textoONulo(d.abonoId),
+  origen: d.origen === 'ia' ? 'ia' : 'banco',
+  estado: elegir<EstadoIdea>(d.estado, ['nueva', 'guardada', 'en_plan', 'descartada'], 'nueva'),
+  creadaEn: fecha(d.creadaEn) ?? new Date(0),
+})
+export const deIdea = (i: Omit<Idea, 'id'>): Datos => ({ ...i })
+
