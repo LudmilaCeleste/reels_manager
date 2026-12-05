@@ -16,13 +16,32 @@ export async function sembrarBancoDeIdeas(ahora: Date = new Date()): Promise<num
   const marca = (await b.getAll(COLECCION.config)).find((d) => d.id === 'ideas')
   if (typeof marca?.data.bancoVersion === 'number' && marca.data.bancoVersion >= VERSION_BANCO_IDEAS) return 0
 
+  // Las del banco que se borraron a propósito no vuelven.
+  const borradas = Array.isArray(marca?.data.bancoBorradas) ? (marca.data.bancoBorradas as string[]) : []
   let agregadas = 0
   for (const { id, ...idea } of bancoDeIdeas) {
+    if (borradas.includes(id)) continue
     const datos: Omit<Idea, 'id'> = { ...idea, ejemploUrl: '', ejemploNota: '', abonoId: null, origen: 'banco', estado: 'nueva', creadaEn: ahora }
     if (await b.createIfMissing(COLECCION.ideas, id, deIdea(datos))) agregadas++
   }
-  await b.set(COLECCION.config, 'ideas', { bancoVersion: VERSION_BANCO_IDEAS })
+  await b.set(COLECCION.config, 'ideas', { bancoVersion: VERSION_BANCO_IDEAS, bancoBorradas: borradas })
   return agregadas
+}
+
+/**
+ * Borra ideas para siempre. Las del banco se anotan como borradas para que no
+ * vuelvan a aparecer cuando se agreguen ideas nuevas al banco.
+ */
+export async function eliminarIdeas(ideas: Idea[]): Promise<void> {
+  const b = backend()
+  await b.removeMany(
+    COLECCION.ideas,
+    ideas.map((i) => i.id),
+  )
+  const delBanco = ideas.filter((i) => i.origen === 'banco')
+  if (delBanco.length === 0) return
+  await b.createIfMissing(COLECCION.config, 'ideas', { bancoVersion: VERSION_BANCO_IDEAS, bancoBorradas: [] })
+  for (const i of delBanco) await b.arrayAdd(COLECCION.config, 'ideas', 'bancoBorradas', i.id)
 }
 
 export async function cambiarEstadoIdea(id: string, estado: EstadoIdea): Promise<void> {

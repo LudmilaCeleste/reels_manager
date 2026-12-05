@@ -9,7 +9,7 @@ import { eliminarColaboracion, guardarColaboracion } from './colaboraciones'
 import { guardarEvento } from './calendario'
 import { guardarCuenta } from './cuentas'
 import { guardarAbono } from './abonos'
-import { agregarIdeaPropia, cambiarEjemploIdea, cambiarEstadoIdea, pasarIdeaAlPlan, sembrarBancoDeIdeas } from './ideas'
+import { agregarIdeaPropia, cambiarEjemploIdea, eliminarIdeas, cambiarEstadoIdea, pasarIdeaAlPlan, sembrarBancoDeIdeas } from './ideas'
 import { eliminarPublicados, guardarVideo, moverVideo } from './plan'
 import { cambiarVistoReel, guardarReel } from './simples'
 import { cambiarHechaTarea, eliminarTareasHechas, generarTareasRecurrentes, guardarRegla, guardarTarea } from './tareas'
@@ -438,6 +438,27 @@ describe('videos de ejemplo y videos compartidos', () => {
     const idea = await agregarIdeaPropia({ titulo: 'Idea', abonoId: null, rubro: 'tecnologia', ejemploUrl: 'https://vm.tiktok.com/ZMabc123/', ejemploNota: '' })
     const video = await pasarIdeaAlPlan(idea, null)
     expect(video.notas).toContain('Video de ejemplo: https://vm.tiktok.com/ZMabc123/')
+  })
+})
+
+describe('borrar ideas', () => {
+  it('borra ideas y las del banco no vuelven aunque se vuelva a cargar el banco', async () => {
+    await sembrarBancoDeIdeas()
+    const ideas = (await backend().getAll(COLECCION.ideas)).map(aIdea)
+    const delBanco = ideas.find((i) => i.id === bancoDeIdeas[0].id)!
+    const propia = await agregarIdeaPropia({ titulo: 'Mía', abonoId: null, rubro: 'moda', ejemploUrl: 'https://vm.tiktok.com/ZMabc123/', ejemploNota: '' })
+
+    await eliminarIdeas([delBanco, propia])
+    const ids = async () => (await backend().getAll(COLECCION.ideas)).map((d) => d.id)
+    expect(await ids()).not.toContain(delBanco.id)
+    expect(await ids()).not.toContain(propia.id)
+    expect((await ids()).length).toBe(bancoDeIdeas.length - 1)
+
+    // Simula que se agregaron ideas nuevas al banco (sube la versión): la borrada no vuelve.
+    await backend().set(COLECCION.config, 'ideas', { bancoVersion: 0, bancoBorradas: [delBanco.id] })
+    await sembrarBancoDeIdeas()
+    expect(await ids()).not.toContain(delBanco.id)
+    expect((await backend().getAll(COLECCION.config)).find((d) => d.id === 'ideas')?.data.bancoBorradas).toEqual([delBanco.id])
   })
 })
 

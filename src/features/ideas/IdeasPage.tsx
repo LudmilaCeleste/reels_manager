@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ArrowRight, ExternalLink, Lightbulb, Link2, Music, Play, RotateCcw, Share2, Sparkles, Star, ThumbsDown } from 'lucide-react'
+import { ArrowRight, ExternalLink, Lightbulb, Link2, Music, Play, RotateCcw, Share2, Sparkles, Star, ThumbsDown, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAbonos, useIdeas } from '../../data/useData'
@@ -10,12 +10,14 @@ import { abrirEnPestana } from '../../lib/clipboard'
 import { cn } from '../../lib/cn'
 import { aInputFecha, desdeInputFecha } from '../../lib/dates'
 import { analizarUrlVideo } from '../../lib/videos'
-import { cambiarEjemploIdea, cambiarEstadoIdea, pasarIdeaAlPlan, sembrarBancoDeIdeas } from '../../services/ideas'
+import { cambiarEjemploIdea, cambiarEstadoIdea, eliminarIdeas, pasarIdeaAlPlan, sembrarBancoDeIdeas } from '../../services/ideas'
 import { Badge, type TonoBadge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { colorDeAbono } from '../../ui/estilosEvento'
+import { useConfirmar } from '../../ui/Confirm'
 import { Campo, Input, Select } from '../../ui/Fields'
+import { Menu } from '../../ui/Menu'
 import { ReproductorInstagram, useVistaPrevia, VistaPreviaReel } from '../reels/ReelComponentes'
 import { FormModal } from '../../ui/FormModal'
 import { EmptyState, ItemAnimado, ListaCargando, PageHeader } from '../../ui/Pieces'
@@ -43,6 +45,7 @@ export function IdeasPage() {
   const dialogoEjemplo = useDialogo<Idea>()
   const [viendo, setViendo] = useState<Idea | null>(null)
   const [vistaPrevia] = useVistaPrevia()
+  const confirmar = useConfirmar()
   const [cliente, setCliente] = useState(MIS_CLIENTES)
   const [tipo, setTipo] = useState<TipoIdea | 'todas'>('todas')
   const [vista, setVista] = useState<Vista>('para-hacer')
@@ -73,6 +76,21 @@ export function IdeasPage() {
 
   async function alternarGuardada(i: Idea) {
     await cambiarEstadoIdea(i.id, i.estado === 'guardada' ? 'nueva' : 'guardada')
+  }
+
+  async function eliminar(i: Idea) {
+    if (await confirmar({ titulo: `¿Eliminar "${i.titulo}"?`, mensaje: 'Se borra para siempre. Si solo no te sirve ahora, mejor tocá "No me sirve".' })) {
+      await eliminarIdeas([i])
+      toast.info('Idea eliminada')
+    }
+  }
+
+  async function vaciarDescartadas() {
+    const descartadas = ideas.filter((i) => i.estado === 'descartada')
+    if (await confirmar({ titulo: `¿Eliminar las ${descartadas.length} ideas descartadas?`, mensaje: 'Se borran para siempre, de todos los clientes. Las demás quedan igual.' })) {
+      await eliminarIdeas(descartadas)
+      toast.info('Descartadas eliminadas')
+    }
   }
 
   async function descartar(i: Idea) {
@@ -157,6 +175,14 @@ export function IdeasPage() {
         ]}
       />
 
+      {vista === 'descartadas' && ideas.some((i) => i.estado === 'descartada') && (
+        <div className="mb-4 flex justify-end">
+          <Button tamano="sm" variante="fantasma" icono={<Trash2 className="size-4" />} onClick={() => void vaciarDescartadas()}>
+            Eliminar todas las descartadas
+          </Button>
+        </div>
+      )}
+
       {cargando ? (
         <ListaCargando />
       ) : visibles.length === 0 ? (
@@ -187,6 +213,7 @@ export function IdeasPage() {
                 onDescartar={() => void descartar(i)}
                 onRecuperar={() => void cambiarEstadoIdea(i.id, 'nueva')}
                 onVerPlan={() => navigate('/plan')}
+                onEliminar={() => void eliminar(i)}
                 onVerEjemplo={() => setViendo(i)}
                 onCambiarEjemplo={() => dialogoEjemplo.abrir(i)}
                 vistaPrevia={vistaPrevia}
@@ -229,6 +256,7 @@ interface PropsTarjeta {
   onDescartar: () => void
   onRecuperar: () => void
   onVerPlan: () => void
+  onEliminar: () => void
   /** Abre el video de ejemplo de Instagram en el visor grande. */
   onVerEjemplo: () => void
   /** Pone, cambia o quita el video de ejemplo. */
@@ -236,7 +264,7 @@ interface PropsTarjeta {
   vistaPrevia: boolean
 }
 
-function TarjetaIdea({ idea, cliente, onGuardar, onPlan, onDescartar, onRecuperar, onVerPlan, onVerEjemplo, onCambiarEjemplo, vistaPrevia }: PropsTarjeta) {
+function TarjetaIdea({ idea, cliente, onGuardar, onPlan, onDescartar, onRecuperar, onVerPlan, onEliminar, onVerEjemplo, onCambiarEjemplo, vistaPrevia }: PropsTarjeta) {
   const guardada = idea.estado === 'guardada'
   return (
     <Card className={cn('p-5', idea.estado === 'descartada' && 'opacity-60')}>
@@ -268,6 +296,13 @@ function TarjetaIdea({ idea, cliente, onGuardar, onPlan, onDescartar, onRecupera
             <Star className={cn('size-5', guardada && 'fill-current')} />
           </motion.button>
         )}
+        <Menu
+          className="-mr-2 shrink-0"
+          items={[
+            { etiqueta: idea.ejemploUrl ? 'Cambiar el video de ejemplo' : 'Poner un video de ejemplo', icono: <Link2 className="size-4" />, onClick: onCambiarEjemplo },
+            { etiqueta: 'Eliminar idea', icono: <Trash2 className="size-4" />, onClick: onEliminar, peligro: true },
+          ]}
+        />
       </div>
 
       <h3 className="mt-3 text-base font-extrabold leading-snug tracking-tight text-ink">{idea.titulo}</h3>
